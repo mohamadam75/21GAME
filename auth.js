@@ -361,6 +361,7 @@
     const game=gameResult.data,gameError=gameResult.error;
     if(game?.server_now){const serverMs=Date.parse(game.server_now);if(Number.isFinite(serverMs))serverClockOffset=serverMs-Date.now();}
     const me=window.current21GameUser?.id;
+    lastSeatsView=seats;lastTableIndex=tableIndex;
     const voteOpen=renderVotePanel(gameError?null:game);
     const nextRound=game?.round_no??"idle";
     if(visualTableId!==tableId||visualRound!==nextRound){
