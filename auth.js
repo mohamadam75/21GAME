@@ -127,7 +127,7 @@
   const $=id=>document.getElementById(id);
   let channel=null, chatChannel=null, voiceChannel=null, seatedTable=null, spectatorTable=null, spectatorChannel=null, presenceTimer=null, actionInFlight=false, autoTurnTimer=null, autoTurnTimerKey=null;
   let voiceEnabled=false, localStream=null;
-  let timerUiInterval=null,lastGameView=null,lastSeatsView=[],lastTableIndex=null;
+  let timerUiInterval=null,lastGameView=null,lastSeatsView=[],lastTableIndex=null,serverClockOffset=0;
   let visualTableId=null, visualRound=null, lastVisualBankAmount=null, renderSequence=0, autoTickTimer=null;
   const seenCardKeys=new Set();
   let newCardDealtThisRender=false;
@@ -254,7 +254,7 @@
     const started=Date.parse(startAt);
     if(!Number.isFinite(started))return;
     const tick=()=>{
-      const elapsed=Math.max(0,(Date.now()-started)/1000);
+      const elapsed=Math.max(0,(Date.now()+serverClockOffset-started)/1000);
       const remaining=Math.max(0,12-elapsed);
       const seat=[...$("seats").querySelectorAll(".seat")].find(el=>el.dataset.userId===activeUserId);
       if(!seat)return;
@@ -309,6 +309,7 @@
     if(sequence!==renderSequence||seatedTable!==tableId)return;
     const seats=seatResult.data||[];
     const game=gameResult.data,gameError=gameResult.error;
+    if(game?.server_now){const serverMs=Date.parse(game.server_now);if(Number.isFinite(serverMs))serverClockOffset=serverMs-Date.now();}
     const me=window.current21GameUser?.id;
     const nextRound=game?.round_no??"idle";
     if(visualTableId!==tableId||visualRound!==nextRound){
