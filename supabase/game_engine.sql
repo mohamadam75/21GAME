@@ -39,6 +39,7 @@ declare
   draw_index integer;
   wager_amount bigint;
   hands_played integer;
+  bankers_completed integer;
   force_handover boolean;
   same_banker boolean;
 begin
@@ -105,7 +106,27 @@ begin
       if next_uid is null then
         select user_id into next_uid from public.table_seats where table_id=p_table_id and user_id<>banker order by seat_no desc limit 1;
       end if;
+      select count(*) into seat_count from public.table_seats where table_id=p_table_id;
       gs:=coalesce(priv.game_state,'{}'::jsonb);
+      bankers_completed:=coalesce((gs->>'bankers_completed')::integer,0)+1;
+      gs:=jsonb_set(gs,'{bankers_completed}',to_jsonb(bankers_completed),true);
+      gs:=jsonb_set(gs,'{pending_banker_id}',to_jsonb(next_uid::text),true);
+      if ((gs->>'session_deadline') is not null and (gs->>'session_deadline')::timestamptz<=now())
+         or ((gs->>'session_deadline') is null and (gs->>'game_started_at')::timestamptz<=now()-interval '1 hour') then
+        gs:=jsonb_set(gs,'{time_vote}',jsonb_build_object('status','open','kind',case when gs->>'session_deadline' is null then 'initial' else 'extension' end,'votes','{}'::jsonb),true);
+        update public.table_private_state set game_state=gs,updated_at=now() where table_id=p_table_id;
+        update public.table_public_state set status='waiting',banker_user_id=null,active_user_id=null,bank_amount=0,
+          public_message=case when gs->'time_vote'->>'kind'='initial' then 'یک ساعت از شروع بازی گذشته؛ زمان ادامه بازی را انتخاب کنید' else 'زمان توافق‌شده بازی به پایان رسیده؛ درباره تمدید یا پایان رأی دهید' end,
+          updated_at=now() where table_id=p_table_id;
+        return jsonb_build_object('status','waiting','time_vote',true,'pending_banker_id',next_uid);
+      elsif bankers_completed>=seat_count and next_uid::text=gs->>'initial_banker_id' then
+        gs:=jsonb_set(gs,'{cycle_vote}',jsonb_build_object('status','open','votes','{}'::jsonb),true);
+        update public.table_private_state set game_state=gs,updated_at=now() where table_id=p_table_id;
+        update public.table_public_state set status='waiting',banker_user_id=null,active_user_id=null,bank_amount=0,
+          public_message='یک چرخه کامل بانکداری تمام شد؛ برای ادامه یا آس‌کشی مجدد رأی دهید',updated_at=now()
+          where table_id=p_table_id;
+        return jsonb_build_object('status','waiting','cycle_vote',true,'pending_banker_id',next_uid);
+      end if;
       gs:=jsonb_set(gs,'{banker_hands_played}','0'::jsonb,true);
     end if;
     if next_uid is null then raise exception 'need_two_players'; end if;
@@ -140,6 +161,58 @@ begin
     update public.table_public_state set status='playing',banker_user_id=banker,active_user_id=next_uid,
       bank_amount=case when same_banker then ps.bank_amount else t.stake*3 end,round_no=coalesce(ps.round_no,0)+1,public_message='دست بعدی به‌صورت خودکار شروع شد',updated_at=now()
       where table_id=p_table_id;
+  elsif p_action='start' and ps.status='waiting' and nullif(priv.game_state->>'pending_banker_id','') is not null then
+    gs:=coalesce(priv.game_state,'{}'::jsonb);
+    if coalesce((gs->>'game_finished')::boolean,false) or coalesce(gs->'cycle_vote'->>'status','')='open' or coalesce(gs->'time_vote'->>'status','')='open' then
+      return jsonb_build_object('status','waiting','waiting_for_vote',true);
+    end if;
+    select count(*) into seat_count from public.table_seats where table_id=p_table_id;
+    if coalesce((gs->>'bankers_completed')::integer,0)>=seat_count then
+      gs:=jsonb_set(gs,'{cycle_vote}',jsonb_build_object('status','open','votes','{}'::jsonb),true);
+      update public.table_private_state set game_state=gs,updated_at=now() where table_id=p_table_id;
+      update public.table_public_state set public_message='یک چرخه کامل بانکداری تمام شد؛ برای ادامه یا آس‌کشی مجدد رأی دهید',updated_at=now() where table_id=p_table_id;
+      return jsonb_build_object('status','waiting','cycle_vote',true);
+    end if;
+    banker:=(gs->>'pending_banker_id')::uuid;
+    if not exists(select 1 from public.profiles where id=banker and demo_chips>=t.stake*3) then raise exception 'banker_needs_three_stakes'; end if;
+    update public.profiles set demo_chips=demo_chips-(t.stake*3) where id=banker;
+    insert into public.wallet_ledger(user_id,amount,entry_type,note,created_by)
+      values(banker,-(t.stake*3),'game_stake','شروع دوره جدید بانکداری میز '||p_table_id,banker);
+    select user_id into next_uid from public.table_seats
+      where table_id=p_table_id and user_id<>banker
+        and seat_no < (select seat_no from public.table_seats where table_id=p_table_id and user_id=banker)
+      order by seat_no desc limit 1;
+    if next_uid is null then
+      select user_id into next_uid from public.table_seats where table_id=p_table_id and user_id<>banker order by seat_no desc limit 1;
+    end if;
+    if not exists(select 1 from public.profiles where id=next_uid and demo_chips>=t.stake) then raise exception 'player_needs_stake'; end if;
+    v_deck:=coalesce(priv.deck,'[]'::jsonb);
+    if jsonb_array_length(v_deck)<2 then
+      select jsonb_agg(x.card order by random()) into v_deck from (
+        select jsonb_build_object('rank',r.rank,'suit',su.suit,
+          'value',case r.rank when 'A' then 11 when 'K' then 4 when 'Q' then 3 when 'J' then 2 else r.rank::integer end) as card
+        from (values ('6'),('7'),('8'),('9'),('10'),('J'),('Q'),('K'),('A')) r(rank)
+        cross join (values ('♠'),('♥'),('♦'),('♣')) su(suit)
+      ) x;
+    end if;
+    card:=v_deck->0;v_deck:=v_deck-0;
+    v_hands:=jsonb_build_object(next_uid::text,jsonb_build_array(card));
+    card:=v_deck->0;v_deck:=v_deck-0;
+    v_hands:=jsonb_set(v_hands,array[banker::text],jsonb_build_array(card),true);
+    gs:=jsonb_set(gs,'{phase}','"player_turn"'::jsonb,true);
+    gs:=jsonb_set(gs,'{banker_turn}','false'::jsonb,true);
+    gs:=jsonb_set(gs,'{current_opponent}',to_jsonb(next_uid::text),true);
+    gs:=jsonb_set(gs,'{current_wager}',to_jsonb(t.stake),true);
+    gs:=jsonb_set(gs,'{banker_hands_played}','0'::jsonb,true);
+    gs:=jsonb_set(gs,'{force_handover}','false'::jsonb,true);
+    gs:=jsonb_set(gs,'{pending_banker_id}','null'::jsonb,true);
+    gs:=jsonb_set(gs,'{cycle_vote}','null'::jsonb,true);
+    gs:=jsonb_set(gs,'{time_vote}','null'::jsonb,true);
+    gs:=jsonb_set(gs,'{vote_result}','null'::jsonb,true);
+    update public.table_private_state set deck=v_deck,hands=v_hands,game_state=gs,updated_at=now() where table_id=p_table_id;
+    update public.table_public_state set status='playing',banker_user_id=banker,active_user_id=next_uid,
+      bank_amount=t.stake*3,round_no=coalesce(ps.round_no,0)+1,public_message='بانکدار بعدی طبق ترتیب قبلی انتخاب شد',updated_at=now()
+      where table_id=p_table_id;
   elsif p_action='start' then
     if ps.status='playing' then raise exception 'game_already_running'; end if;
     if ps.status='settled' and ps.banker_user_id is not null and ps.bank_amount>0 then
@@ -166,7 +239,7 @@ begin
 
     -- As-keshi: deal in seat order until a player receives an Ace; keep the dealt cards public for the animation.
     v_hands := '{}'::jsonb;
-    gs := jsonb_build_object('phase','askechi','cursor',0,'round_no',coalesce(ps.round_no,0)+1,'message','آس‌کشی','askechi_cards','[]'::jsonb,'banker_hands_played',0);
+    gs := jsonb_build_object('phase','askechi','cursor',0,'round_no',coalesce(ps.round_no,0)+1,'message','آس‌کشی','askechi_cards','[]'::jsonb,'banker_hands_played',0,'bankers_completed',0,'game_started_at',coalesce(priv.game_state->'game_started_at',to_jsonb(now())),'initial_banker_id',null,'pending_banker_id',null,'session_deadline',priv.game_state->'session_deadline','cycle_vote',null,'time_vote',null,'game_finished',false);
     banker := null;
     i := 0;
     while banker is null loop
@@ -397,6 +470,100 @@ begin
 end;
 $$;
 
+create or replace function public.game_vote(p_table_id integer,p_vote_type text,p_choice text)
+returns jsonb
+language plpgsql
+security definer
+set search_path=public
+as $
+declare
+  uid uuid:=auth.uid();
+  priv public.table_private_state;
+  ps public.table_public_state;
+  gs jsonb;
+  vote_data jsonb;
+  votes jsonb;
+  vote_count integer;
+  seat_count integer;
+  continue_count integer;
+  askechi_count integer;
+  one_count integer;
+  two_count integer;
+  three_count integer;
+  end_count integer;
+  winner text;
+  kind text;
+begin
+  if uid is null then raise exception 'login_required'; end if;
+  if not exists(select 1 from public.table_seats where table_id=p_table_id and user_id=uid) then raise exception 'not_seated_at_table'; end if;
+  perform 1 from public.game_tables where id=p_table_id for update;
+  select * into ps from public.table_public_state where table_id=p_table_id for update;
+  select * into priv from public.table_private_state where table_id=p_table_id for update;
+  gs:=coalesce(priv.game_state,'{}'::jsonb);
+  if p_vote_type='cycle' then
+    vote_data:=gs->'cycle_vote';
+    if coalesce(vote_data->>'status','')<>'open' or p_choice not in ('continue','askechi') then raise exception 'invalid_cycle_vote'; end if;
+  elsif p_vote_type='time' then
+    vote_data:=gs->'time_vote';
+    if coalesce(vote_data->>'status','')<>'open' then raise exception 'invalid_time_vote'; end if;
+    kind:=coalesce(vote_data->>'kind','initial');
+    if (kind='initial' and p_choice not in ('1h','2h','3h')) or (kind='extension' and p_choice not in ('1h','2h','3h','end')) then raise exception 'invalid_time_choice'; end if;
+  else
+    raise exception 'invalid_vote_type';
+  end if;
+  votes:=coalesce(vote_data->'votes','{}'::jsonb);
+  if votes ? uid::text then raise exception 'already_voted'; end if;
+  votes:=jsonb_set(votes,array[uid::text],to_jsonb(p_choice),true);
+  vote_data:=jsonb_set(vote_data,'{votes}',votes,true);
+  vote_count:=jsonb_object_length(votes);
+  select count(*) into seat_count from public.table_seats where table_id=p_table_id;
+  if vote_count>=seat_count then
+    if p_vote_type='cycle' then
+      select count(*) into continue_count from jsonb_each_text(votes) v where v.value='continue';
+      select count(*) into askechi_count from jsonb_each_text(votes) v where v.value='askechi';
+      if askechi_count>continue_count then
+        gs:=jsonb_set(gs,'{pending_banker_id}','null'::jsonb,true);
+        gs:=jsonb_set(gs,'{initial_banker_id}','null'::jsonb,true);
+        gs:=jsonb_set(gs,'{bankers_completed}','0'::jsonb,true);
+        gs:=jsonb_set(gs,'{vote_result}','"askechi"'::jsonb,true);
+      else
+        gs:=jsonb_set(gs,'{pending_banker_id}',to_jsonb(coalesce(gs->>'initial_banker_id','')),true);
+        gs:=jsonb_set(gs,'{bankers_completed}','0'::jsonb,true);
+        gs:=jsonb_set(gs,'{vote_result}','"continue"'::jsonb,true);
+      end if;
+      gs:=jsonb_set(gs,'{cycle_vote}','null'::jsonb,true);
+      update public.table_public_state set public_message=case when askechi_count>continue_count then 'رأی‌گیری تمام شد؛ آس‌کشی مجدد آغاز می‌شود' else 'رأی‌گیری تمام شد؛ ترتیب بانکداری فعلی ادامه پیدا می‌کند' end,updated_at=now() where table_id=p_table_id;
+    else
+      select count(*) into one_count from jsonb_each_text(votes) v where v.value='1h';
+      select count(*) into two_count from jsonb_each_text(votes) v where v.value='2h';
+      select count(*) into three_count from jsonb_each_text(votes) v where v.value='3h';
+      select count(*) into end_count from jsonb_each_text(votes) v where v.value='end';
+      if kind='extension' and end_count>greatest(one_count,two_count,three_count) then
+        gs:=jsonb_set(gs,'{game_finished}','true'::jsonb,true);
+        gs:=jsonb_set(gs,'{pending_banker_id}','null'::jsonb,true);
+        gs:=jsonb_set(gs,'{vote_result}','"end"'::jsonb,true);
+        update public.table_public_state set public_message='بازیکنان به پایان بازی رأی دادند؛ تسویه نهایی انجام شد',status='waiting',banker_user_id=null,active_user_id=null,bank_amount=0,updated_at=now() where table_id=p_table_id;
+      else
+        winner:=case when one_count>=two_count and one_count>=three_count then '1h' when two_count>=three_count then '2h' else '3h' end;
+        gs:=jsonb_set(gs,'{session_deadline}',to_jsonb(now()+case winner when '1h' then interval '1 hour' when '2h' then interval '2 hours' else interval '3 hours' end),true);
+        gs:=jsonb_set(gs,'{vote_result}',to_jsonb(winner),true);
+        update public.table_public_state set public_message='زمان بازی تمدید شد؛ ادامه بازی طبق رأی اکثریت',updated_at=now() where table_id=p_table_id;
+      end if;
+      gs:=jsonb_set(gs,'{time_vote}','null'::jsonb,true);
+    end if;
+    update public.table_private_state set game_state=gs,updated_at=now() where table_id=p_table_id;
+  else
+    if p_vote_type='cycle' then gs:=jsonb_set(gs,'{cycle_vote}',vote_data,true);
+    else gs:=jsonb_set(gs,'{time_vote}',vote_data,true); end if;
+    update public.table_private_state set game_state=gs,updated_at=now() where table_id=p_table_id;
+    update public.table_public_state set public_message='رأی شما ثبت شد؛ منتظر رأی بقیه بازیکنان هستیم',updated_at=now() where table_id=p_table_id;
+  end if;
+  return jsonb_build_object('ok',true,'votes',votes,'vote_count',vote_count,'seat_count',seat_count);
+end;
+$;
+revoke all on function public.game_vote(integer,text,text) from public;
+grant execute on function public.game_vote(integer,text,text) to authenticated;
+
 create or replace function public.game_my_hand(p_table_id integer)
 returns jsonb
 language plpgsql
@@ -427,15 +594,21 @@ begin
     'bank_amount',ps.bank_amount,'round_no',ps.round_no,'message',ps.public_message,'is_banker',ps.banker_user_id=uid,
     'banker_hands_played',coalesce((gs->>'banker_hands_played')::integer,0),
     'current_wager',coalesce((gs->>'current_wager')::bigint,0),
-    'turn_started_at',ps.updated_at,'server_now',now());
+    'turn_started_at',ps.updated_at,'server_now',now(),
+    'cycle_vote',gs->'cycle_vote','time_vote',gs->'time_vote',
+    'pending_banker_id',gs->>'pending_banker_id','game_started_at',gs->>'game_started_at',
+    'session_deadline',gs->>'session_deadline','game_finished',coalesce((gs->>'game_finished')::boolean,false),
+    'vote_result',gs->>'vote_result');
 end;
 $$;
 
 revoke all on function public.game_action(integer,text) from public;
 revoke all on function public.game_set_wager(integer,bigint) from public;
+revoke all on function public.game_vote(integer,text,text) from public;
 revoke all on function public.game_my_hand(integer) from public;
 grant execute on function public.game_action(integer,text) to authenticated;
 grant execute on function public.game_set_wager(integer,bigint) to authenticated;
+grant execute on function public.game_vote(integer,text,text) to authenticated;
 grant execute on function public.game_my_hand(integer) to authenticated;
 
 
