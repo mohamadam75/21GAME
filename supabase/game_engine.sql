@@ -387,6 +387,9 @@ begin
   end if;
   select demo_chips into current_balance from public.profiles where id=uid for update;
   if current_balance<p_amount then raise exception 'insufficient_demo_chips'; end if;
+  if not exists(select 1 from jsonb_array_elements(coalesce(priv.hands->uid::text,'[]'::jsonb)) as c(value) where c.value->>'rank' in ('A','10')) then
+    raise exception 'bankot_requires_ace_or_ten';
+  end if;
   gs:=coalesce(priv.game_state,'{}'::jsonb);
   gs:=jsonb_set(gs,'{current_wager}',to_jsonb(p_amount),true);
   update public.table_private_state set game_state=gs,updated_at=now() where table_id=p_table_id;
@@ -424,7 +427,7 @@ begin
     'bank_amount',ps.bank_amount,'round_no',ps.round_no,'message',ps.public_message,'is_banker',ps.banker_user_id=uid,
     'banker_hands_played',coalesce((gs->>'banker_hands_played')::integer,0),
     'current_wager',coalesce((gs->>'current_wager')::bigint,0),
-    'turn_started_at',ps.updated_at);
+    'turn_started_at',ps.updated_at,'server_now',now());
 end;
 $$;
 
