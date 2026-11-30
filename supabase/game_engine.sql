@@ -130,7 +130,6 @@ begin
       gs:=jsonb_set(gs,'{pending_banker_id}','null'::jsonb,true);
       gs:=jsonb_set(gs,'{banker_hands_played}','0'::jsonb,true);
     end if;
-    end if;
     if next_uid is null then raise exception 'need_two_players'; end if;
     if not exists(select 1 from public.profiles where id=next_uid and demo_chips>=t.stake) then raise exception 'player_needs_stake'; end if;
     v_deck:=coalesce(priv.deck,'[]'::jsonb);
