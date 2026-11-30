@@ -138,7 +138,7 @@ begin
     gs:=jsonb_set(gs,'{askechi_cards}','[]'::jsonb,true);
     update public.table_private_state set deck=v_deck,hands=v_hands,game_state=gs,updated_at=now() where table_id=p_table_id;
     update public.table_public_state set status='playing',banker_user_id=banker,active_user_id=next_uid,
-      bank_amount=bank_amount,round_no=coalesce(ps.round_no,0)+1,public_message='دست بعدی به‌صورت خودکار شروع شد',updated_at=now()
+      bank_amount=case when same_banker then ps.bank_amount else t.stake*3 end,round_no=coalesce(ps.round_no,0)+1,public_message='دست بعدی به‌صورت خودکار شروع شد',updated_at=now()
       where table_id=p_table_id;
   elsif p_action='start' then
     if ps.status='playing' then raise exception 'game_already_running'; end if;
@@ -342,7 +342,9 @@ begin
     update public.table_private_state set deck=v_deck,hands=v_hands,game_state=gs,updated_at=now() where table_id=p_table_id;
   end if;
 
-  update public.table_public_state set updated_at=now() where table_id=p_table_id;
+  if p_action<>'handover' then
+    update public.table_public_state set updated_at=now() where table_id=p_table_id;
+  end if;
   select * into ps from public.table_public_state where table_id=p_table_id;
   select * into priv from public.table_private_state where table_id=p_table_id;
   my_hand:=coalesce(priv.hands->uid::text,'[]'::jsonb);
