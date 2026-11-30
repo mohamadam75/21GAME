@@ -292,6 +292,56 @@
       box.appendChild(option);
     }
   }
+  function renderVotePanel(game){
+    const box=$("votePanel");
+    if(!box)return false;
+    box.innerHTML="";
+    if(game?.game_finished){
+      box.classList.remove("hidden");
+      const title=document.createElement("h3");title.textContent="بازی به پایان رسید";
+      const note=document.createElement("p");note.textContent="تمام ژتون‌های بانک تسویه شده‌اند. برای شروع یک بازی جدید، میز را ترک کنید و دوباره وارد شوید.";
+      box.append(title,note);
+      return true;
+    }
+    const cycle=game?.cycle_vote?.status==="open";
+    const time=game?.time_vote?.status==="open";
+    if(!cycle&&!time){box.classList.add("hidden");return false;}
+    const voteData=cycle?game.cycle_vote:game.time_vote;
+    const votes=voteData?.votes||{};
+    const myId=window.current21GameUser?.id;
+    const myVote=myId?votes[myId]:null;
+    const options=cycle
+      ?[{value:"continue",label:"ادامه ترتیب فعلی"},{value:"askechi",label:"آس‌کشی مجدد"}]
+      :(voteData.kind==="initial"
+        ?[{value:"1h",label:"۱ ساعت دیگر"},{value:"2h",label:"۲ ساعت دیگر"},{value:"3h",label:"۳ ساعت دیگر"}]
+        :[{value:"1h",label:"۱ ساعت دیگر"},{value:"2h",label:"۲ ساعت دیگر"},{value:"3h",label:"۳ ساعت دیگر"},{value:"end",label:"پایان بازی"}]);
+    const title=document.createElement("h3");
+    title.textContent=cycle?"چرخه بانکداری به پایان رسید":(voteData.kind==="initial"?"یک ساعت از شروع بازی گذشته است":"زمان توافق‌شده بازی به پایان رسیده است");
+    const note=document.createElement("p");
+    note.textContent=cycle?"همه بازیکنان رأی بدهند: ترتیب فعلی بانکداری ادامه پیدا کند یا بانکدار با آس‌کشی دوباره مشخص شود؟":(voteData.kind==="initial"?"دوستان، مایل هستید بازی چند ساعت دیگر ادامه پیدا کند؟":"بازی را تمدید می‌کنید یا به پایان می‌رسانید؟");
+    const optionsBox=document.createElement("div");optionsBox.className="vote-options";
+    for(const option of options){
+      const count=Object.values(votes).filter(v=>v===option.value).length;
+      const button=document.createElement("button");
+      button.type="button";button.className="vote-option"+(myVote===option.value?" selected":"");
+      button.textContent=option.label+" · "+count.toLocaleString("fa-IR")+" رأی";
+      button.disabled=!!myVote;
+      button.onclick=async()=>{
+        button.disabled=true;
+        const {error}=await window.supabase21Game.rpc("game_vote",{p_table_id:seatedTable,p_vote_type:cycle?"cycle":"time",p_choice:option.value});
+        if(error){alert("ثبت رأی انجام نشد: "+error.message);button.disabled=false;return;}
+        await renderLobby(lastTableIndex);
+      };
+      optionsBox.appendChild(button);
+    }
+    const progress=document.createElement("div");progress.className="vote-progress";
+    progress.textContent=myVote
+      ?"رأی شما ثبت شده است؛ منتظر رأی بقیه بازیکنان هستیم."
+      :Object.keys(votes).length.toLocaleString("fa-IR")+" از "+lastSeatsView.length.toLocaleString("fa-IR")+" نفر رأی داده‌اند.";
+    box.append(title,note,optionsBox,progress);
+    box.classList.remove("hidden");
+    return true;
+  }
   function scheduleTurnAutoAction(){
     // Auto-play is server-authoritative; a browser timer must never bypass the two-hand limit.
     if(autoTurnTimer)clearTimeout(autoTurnTimer);
@@ -311,6 +361,7 @@
     const game=gameResult.data,gameError=gameResult.error;
     if(game?.server_now){const serverMs=Date.parse(game.server_now);if(Number.isFinite(serverMs))serverClockOffset=serverMs-Date.now();}
     const me=window.current21GameUser?.id;
+    const voteOpen=renderVotePanel(gameError?null:game);
     const nextRound=game?.round_no??"idle";
     if(visualTableId!==tableId||visualRound!==nextRound){
       visualTableId=tableId;visualRound=nextRound;lastVisualBankAmount=null;seenCardKeys.clear();
@@ -360,17 +411,18 @@
     $("drawCardBtn").dataset.action=isPausedMe?"resume":"draw";
     $("drawCardBtn").textContent=isPausedMe?"▶ بازگشت به بازی":"کارت بکش";
     scheduleTurnAutoAction(tableId,gameError?null:game,me,isMyTurn);
-    $("startGameBtn").classList.toggle("hidden",!gameError&&!!game&&game.status!=="waiting");
+    const canManuallyStart=!!gameError||(!game?.game_started_at&&(!game||game.status==="waiting"));
+    $("startGameBtn").classList.toggle("hidden",!canManuallyStart||voteOpen||!!game?.game_finished);
     $("startGameBtn").textContent="شروع آس‌کشی";
     $("startGameBtn").disabled=seats.length<2;
-    const isPlayerTurn=isMyTurn&&!game?.is_banker&&!isPausedMe;
+    const isPlayerTurn=isMyTurn&&!game?.is_banker&&!isPausedMe&&!voteOpen&&!game?.game_finished;
     const handHasGoldenCard=(game?.my_hand||[]).some(card=>card.rank==="A"||card.rank==="10");
     $("drawCardBtn").classList.toggle("hidden",!isPlayerTurn&&!isPausedMe);
     $("drawTwoBtn").classList.toggle("hidden",!isPlayerTurn);
     $("bankotBtn").classList.toggle("hidden",!isPlayerTurn||!handHasGoldenCard);
     $("standBtn").style.display=isPlayerTurn?"inline-block":"none";
-    $("closeBankBtn").style.display=isMyTurn&&game?.is_banker?"inline-block":"none";
-    $("handoverBankBtn").classList.toggle("hidden",!game?.is_banker||bankAmount<Number(stakes[tableIndex])*9);
+    $("closeBankBtn").style.display=isMyTurn&&game?.is_banker&&!voteOpen&&!game?.game_finished?"inline-block":"none";
+    $("handoverBankBtn").classList.toggle("hidden",!game?.is_banker||bankAmount<Number(stakes[tableIndex])*9||voteOpen||game?.game_finished);
     $("nextPlayerBtn").style.display="none";$("nextRoundBtn").style.display="none";
   }
   let lastChatIds=new Set(),hasUnreadChat=false;
@@ -525,7 +577,12 @@
       if(seatedTable!==tableId)return;
       try{
         const {data:state,error:stateError}=await client.rpc("game_my_hand",{p_table_id:tableId});
-        if(!stateError&&state?.status==="settled"&&state?.banker_user_id&&Date.now()-Date.parse(state.turn_started_at||"")>=3500){
+        const votePending=state?.cycle_vote?.status==="open"||state?.time_vote?.status==="open";
+        const canAutoStart=state?.game_started_at&&!state?.game_finished&&!votePending&&Date.now()-Date.parse(state.turn_started_at||"")>=3500&&(
+          (state.status==="settled"&&state.banker_user_id)||
+          (state.status==="waiting"&&(state.pending_banker_id||state.vote_result==="askechi"))
+        );
+        if(!stateError&&canAutoStart){
           const {error:startError}=await client.rpc("game_action",{p_table_id:tableId,p_action:"start"});
           if(!startError)await renderLobby(i);
         }
@@ -569,6 +626,7 @@
     $("tableInfo").textContent="مبلغ پایه: "+cash(stakes[tableId-1])+" ریال · "+seats.length+" بازیکن حاضر · حالت تماشا";
     $("handInfo").textContent="شما فقط تماشاگر هستید؛ امکان کشیدن کارت یا تغییر بازی ندارید.";
     $("cardChoices").innerHTML="";
+    $("votePanel").classList.add("hidden");
     ["startGameBtn","drawCardBtn","drawTwoBtn","bankotBtn","standBtn","closeBankBtn","handoverBankBtn","nextPlayerBtn","nextRoundBtn"].forEach(id=>$(id).classList.add("hidden"));
     $("leaveOnlineTable").classList.add("hidden");$("pauseOnlineTable").classList.add("hidden");
     $("voiceBtn").classList.add("hidden");$("chatBtn").classList.add("hidden");
