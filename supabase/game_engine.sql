@@ -257,7 +257,7 @@ begin
     gs:=coalesce(priv.game_state,'{}'::jsonb);
     gs:=jsonb_set(gs,'{force_handover}','true'::jsonb,true);
     update public.table_private_state set game_state=gs,updated_at=now() where table_id=p_table_id;
-    update public.table_public_state set public_message='بانکدار درخواست تحویل بانکداری داده است؛ دست جاری به پایان می‌رسد',updated_at=now() where table_id=p_table_id;
+    update public.table_public_state set public_message='بانکدار درخواست تحویل بانکداری داده است؛ دست جاری به پایان می‌رسد' where table_id=p_table_id;
   else
     if ps.status<>'playing' then raise exception 'game_not_running'; end if;
     if ps.active_user_id<>uid then raise exception 'not_your_turn'; end if;
@@ -268,7 +268,7 @@ begin
     banker:=ps.banker_user_id;
     wager_amount:=coalesce(nullif(gs->>'current_wager','')::bigint,t.stake);
     if p_action in ('draw','draw_two') then
-      for draw_index in 1..case when p_action='draw_two' then 2 else 1 end loop
+      for draw_index in 1..(case when p_action='draw_two' then 2 else 1 end) loop
         if jsonb_array_length(v_deck)=0 then raise exception 'deck_empty'; end if;
         card:=v_deck->0; v_deck:=v_deck-0;
         v_hands:=jsonb_set(v_hands,array[uid::text],coalesce(v_hands->uid::text,'[]'::jsonb)||jsonb_build_array(card),true);
