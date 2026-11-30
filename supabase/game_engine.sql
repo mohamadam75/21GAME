@@ -392,7 +392,7 @@ begin
   update public.table_private_state set game_state=gs,updated_at=now() where table_id=p_table_id;
   return jsonb_build_object('ok',true,'wager',p_amount);
 end;
-$;
+$$;
 
 create or replace function public.game_my_hand(p_table_id integer)
 returns jsonb
