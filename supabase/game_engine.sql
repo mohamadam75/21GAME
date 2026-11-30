@@ -93,19 +93,6 @@ begin
         select user_id into next_uid from public.table_seats where table_id=p_table_id order by seat_no desc limit 1;
       end if;
       if next_uid is null then raise exception 'need_two_players'; end if;
-      if not exists(select 1 from public.profiles where id=next_uid and demo_chips>=t.stake*3) then raise exception 'banker_needs_three_stakes'; end if;
-      banker:=next_uid;
-      update public.profiles set demo_chips=demo_chips-(t.stake*3) where id=banker;
-      insert into public.wallet_ledger(user_id,amount,entry_type,note,created_by)
-        values(banker,-(t.stake*3),'game_stake','شروع دوره جدید بانکداری میز '||p_table_id,banker);
-      bank_amount:=t.stake*3;
-      select user_id into next_uid from public.table_seats
-        where table_id=p_table_id and user_id<>banker
-          and seat_no < (select seat_no from public.table_seats where table_id=p_table_id and user_id=banker)
-        order by seat_no desc limit 1;
-      if next_uid is null then
-        select user_id into next_uid from public.table_seats where table_id=p_table_id and user_id<>banker order by seat_no desc limit 1;
-      end if;
       select count(*) into seat_count from public.table_seats where table_id=p_table_id;
       gs:=coalesce(priv.game_state,'{}'::jsonb);
       bankers_completed:=coalesce((gs->>'bankers_completed')::integer,0)+1;
@@ -126,6 +113,19 @@ begin
           public_message='یک چرخه کامل بانکداری تمام شد؛ برای ادامه یا آس‌کشی مجدد رأی دهید',updated_at=now()
           where table_id=p_table_id;
         return jsonb_build_object('status','waiting','cycle_vote',true,'pending_banker_id',next_uid);
+      end if;
+      if not exists(select 1 from public.profiles where id=next_uid and demo_chips>=t.stake*3) then raise exception 'banker_needs_three_stakes'; end if;
+      banker:=next_uid;
+      update public.profiles set demo_chips=demo_chips-(t.stake*3) where id=banker;
+      insert into public.wallet_ledger(user_id,amount,entry_type,note,created_by)
+        values(banker,-(t.stake*3),'game_stake','شروع دوره جدید بانکداری میز '||p_table_id,banker);
+      bank_amount:=t.stake*3;
+      select user_id into next_uid from public.table_seats
+        where table_id=p_table_id and user_id<>banker
+          and seat_no < (select seat_no from public.table_seats where table_id=p_table_id and user_id=banker)
+        order by seat_no desc limit 1;
+      if next_uid is null then
+        select user_id into next_uid from public.table_seats where table_id=p_table_id and user_id<>banker order by seat_no desc limit 1;
       end if;
       gs:=jsonb_set(gs,'{pending_banker_id}','null'::jsonb,true);
       gs:=jsonb_set(gs,'{banker_hands_played}','0'::jsonb,true);
@@ -255,6 +255,7 @@ begin
       if card->>'rank'='A' then banker := active; end if;
     end loop;
 
+    gs := jsonb_set(gs,'{initial_banker_id}',to_jsonb(banker::text),true);
     stake_amount := t.stake;
     if not exists(select 1 from public.profiles where id=banker and demo_chips >= stake_amount*3) then
       raise exception 'banker_needs_three_stakes';
@@ -391,8 +392,8 @@ begin
       select coalesce(sum((x->>'value')::integer),0) into opponent_score from jsonb_array_elements(opponent_hand) x;
       if my_score>21 or (opponent_score<=21 and opponent_score>my_score) then
         result_text:='بازیکن برنده شد';
-        if coalesce((gs->>'current_opponent'),'')<>'' and ps.bank_amount>=t.stake then
-          update public.profiles set demo_chips=demo_chips+t.stake where id=(gs->>'current_opponent')::uuid;
+        if coalesce((gs->>'current_opponent'),'')<>'' and ps.bank_amount>=wager_amount then
+          update public.profiles set demo_chips=demo_chips+wager_amount where id=(gs->>'current_opponent')::uuid;
           insert into public.wallet_ledger(user_id,amount,entry_type,note,created_by)
             values((gs->>'current_opponent')::uuid,wager_amount,'game_win','برد در برابر بانکدار در میز '||p_table_id,banker);
           update public.table_public_state as state set bank_amount=greatest(0,state.bank_amount-wager_amount) where state.table_id=p_table_id;
