@@ -364,7 +364,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path=public
-as $
+as $$
 declare
   uid uuid:=auth.uid();
   t public.game_tables;
