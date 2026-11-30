@@ -221,6 +221,7 @@ begin
     gs := jsonb_set(gs,'{used_cards}','0'::jsonb,true);
     gs := jsonb_set(gs,'{paused_users}','[]'::jsonb,true);
     gs := jsonb_set(gs,'{current_opponent}',to_jsonb(next_uid::text),true);
+    gs := jsonb_set(gs,'{current_wager}',to_jsonb(t.stake),true);
     update public.table_private_state set deck=v_deck,hands=v_hands,game_state=gs,updated_at=now() where table_id=p_table_id;
     update public.table_public_state set status='playing',banker_user_id=banker,active_user_id=next_uid,
       bank_amount=stake_amount*3,round_no=coalesce(ps.round_no,0)+1,public_message='بانکدار انتخاب شد؛ نوبت بازیکن بعد از بانکدار است',updated_at=now()
@@ -356,6 +357,41 @@ begin
 end;
 $$;
 
+create or replace function public.game_set_wager(p_table_id integer,p_amount bigint)
+returns jsonb
+language plpgsql
+security definer
+set search_path=public
+as $
+declare
+  uid uuid:=auth.uid();
+  t public.game_tables;
+  ps public.table_public_state;
+  priv public.table_private_state;
+  gs jsonb;
+  current_balance bigint;
+begin
+  if uid is null then raise exception 'login_required'; end if;
+  perform 1 from public.game_tables where id=p_table_id for update;
+  select * into t from public.game_tables where id=p_table_id;
+  if not found then raise exception 'table_not_found'; end if;
+  select * into ps from public.table_public_state where table_id=p_table_id for update;
+  select * into priv from public.table_private_state where table_id=p_table_id for update;
+  if ps.status<>'playing' or ps.active_user_id<>uid or ps.banker_user_id=uid then
+    raise exception 'not_your_turn';
+  end if;
+  if p_amount<t.stake or mod(p_amount,t.stake)<>0 or p_amount>ps.bank_amount then
+    raise exception 'invalid_wager_amount';
+  end if;
+  select demo_chips into current_balance from public.profiles where id=uid for update;
+  if current_balance<p_amount then raise exception 'insufficient_demo_chips'; end if;
+  gs:=coalesce(priv.game_state,'{}'::jsonb);
+  gs:=jsonb_set(gs,'{current_wager}',to_jsonb(p_amount),true);
+  update public.table_private_state set game_state=gs,updated_at=now() where table_id=p_table_id;
+  return jsonb_build_object('ok',true,'wager',p_amount);
+end;
+$;
+
 create or replace function public.game_my_hand(p_table_id integer)
 returns jsonb
 language plpgsql
@@ -391,8 +427,10 @@ end;
 $$;
 
 revoke all on function public.game_action(integer,text) from public;
+revoke all on function public.game_set_wager(integer,bigint) from public;
 revoke all on function public.game_my_hand(integer) from public;
 grant execute on function public.game_action(integer,text) to authenticated;
+grant execute on function public.game_set_wager(integer,bigint) to authenticated;
 grant execute on function public.game_my_hand(integer) to authenticated;
 
 
