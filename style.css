@@ -574,3 +574,63 @@ button{
 .table-actions .watch{background:#263a55;color:#e8f1fb;border:1px solid #536d8c;border-radius:10px;padding:10px 12px;font-weight:700;cursor:pointer}
 .table-actions .watch:hover{background:#355273}
 #leaveSpectator{background:#354b68}
+
+
+/* Compact game controls and synchronized turn countdown ring */
+.turn-actions{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:8px;
+  margin-top:8px;
+}
+.turn-actions .stand{
+  width:100%;
+  margin-top:0;
+  min-height:46px;
+}
+.seat .avatar{position:relative;isolation:isolate}
+.seat.turn-active .avatar::after{
+  content:"";
+  position:absolute;
+  inset:-9px;
+  border-radius:50%;
+  background:conic-gradient(#6cc99a var(--timer-angle,360deg),rgba(255,255,255,.13) 0);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));
+  mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));
+  pointer-events:none;
+}
+.seat.turn-active.timer-danger .avatar::after{
+  background:conic-gradient(#ef5350 var(--timer-angle,360deg),rgba(255,255,255,.13) 0);
+}
+.seat.turn-active.timer-danger .avatar{
+  border-color:#ef5350;
+  box-shadow:0 0 0 4px rgba(239,83,80,.2);
+}
+@media(max-width:700px){
+  .turn-actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .turn-actions .stand{font-size:14px;padding:10px 8px;min-height:44px}
+  .controls{padding:12px;margin-top:8px}
+  .hand-info{font-size:13px;margin-bottom:8px}
+}
+
+
+/* Shared game voting panel */
+.vote-panel{
+  margin:10px 0 12px;
+  padding:15px;
+  border:1px solid rgba(240,199,94,.32);
+  border-radius:14px;
+  background:linear-gradient(145deg,rgba(37,49,69,.96),rgba(22,31,47,.96));
+}
+.vote-panel h3{font-size:16px;margin-bottom:6px;color:#f4d27b}
+.vote-panel p{font-size:13px;color:#b8c5d8;line-height:1.8;margin-bottom:10px}
+.vote-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.vote-option{
+  background:#2e3d56;color:#fff;border:1px solid rgba(255,255,255,.08);
+  min-height:44px;padding:10px;font-size:13px;
+}
+.vote-option:disabled{opacity:.55;cursor:not-allowed}
+.vote-option.selected{background:#246b4b;border-color:#55bd86}
+.vote-progress{font-size:12px;color:#9eb0c8;margin-top:10px}
+.bankot-hint{width:100%;font-size:13px;color:#f3d37b;padding:4px 2px}
+@media(max-width:700px){.vote-panel{padding:12px}.vote-options{grid-template-columns:1fr}}

@@ -127,6 +127,7 @@
   const $=id=>document.getElementById(id);
   let channel=null, chatChannel=null, voiceChannel=null, seatedTable=null, spectatorTable=null, spectatorChannel=null, presenceTimer=null, actionInFlight=false, autoTurnTimer=null, autoTurnTimerKey=null;
   let voiceEnabled=false, localStream=null;
+  let timerUiInterval=null,lastGameView=null,lastSeatsView=[],lastTableIndex=null,serverClockOffset=0;
   let visualTableId=null, visualRound=null, lastVisualBankAmount=null, renderSequence=0, autoTickTimer=null;
   const seenCardKeys=new Set();
   let newCardDealtThisRender=false;
@@ -246,6 +247,101 @@
     (data||[]).forEach(row=>{const i=Number(row.table_id)-1;if(i>=0&&i<counts.length)counts[i]++;});
     counts.forEach((n,i)=>{const el=$("onlineCount"+i);if(el)el.textContent="آنلاین: "+cash(n)+" نفر";});
   }
+  function updateTurnTimer(startAt,activeUserId,playing){
+    if(timerUiInterval)clearInterval(timerUiInterval);
+    timerUiInterval=null;
+    if(!playing||!activeUserId||!startAt)return;
+    const started=Date.parse(startAt);
+    if(!Number.isFinite(started))return;
+    const tick=()=>{
+      const elapsed=Math.max(0,(Date.now()+serverClockOffset-started)/1000);
+      const remaining=Math.max(0,12-elapsed);
+      const seat=[...$("seats").querySelectorAll(".seat")].find(el=>el.dataset.userId===activeUserId);
+      if(!seat)return;
+      seat.style.setProperty("--timer-angle",(remaining/12*360)+"deg");
+      seat.classList.toggle("timer-danger",remaining<=5);
+    };
+    tick();
+    timerUiInterval=setInterval(tick,100);
+  }
+  function showBankotOptions(){
+    const game=lastGameView,seats=lastSeatsView,tableIndex=lastTableIndex;
+    if(!game||!seatedTable||!window.current21GameUser)return;
+    const stake=Number(stakes[tableIndex]||0);
+    const me=window.current21GameUser.id;
+    const player=seats.find(x=>x.user_id===me);
+    const wallet=Number(player?.profiles?.demo_chips||0);
+    const max=Math.max(0,Math.min(Math.floor(Number(game.bank_amount||0)/stake),Math.floor(wallet/stake)));
+    const box=$("cardChoices");
+    box.innerHTML="";
+    if(!max){box.textContent="موجودی بانک یا کیف پول برای شرط بیشتر کافی نیست.";return;}
+    const hint=document.createElement("span");
+    hint.className="bankot-hint";
+    hint.textContent="مقدار شرط بانکت را انتخاب کن:";
+    box.appendChild(hint);
+    for(let n=1;n<=max;n++){
+      const option=document.createElement("button");
+      option.type="button";
+      option.textContent=n.toLocaleString("fa-IR")+" ژتون · "+cash(n*stake)+" ریال";
+      option.onclick=async()=>{
+        option.disabled=true;
+        const {error}=await window.supabase21Game.rpc("game_set_wager",{p_table_id:seatedTable,p_amount:n*stake});
+        if(error){alert("ثبت مبلغ بانکت انجام نشد: "+error.message);option.disabled=false;return;}
+        await renderLobby(tableIndex);
+      };
+      box.appendChild(option);
+    }
+  }
+  function renderVotePanel(game){
+    const box=$("votePanel");
+    if(!box)return false;
+    box.innerHTML="";
+    if(game?.game_finished){
+      box.classList.remove("hidden");
+      const title=document.createElement("h3");title.textContent="بازی به پایان رسید";
+      const note=document.createElement("p");note.textContent="تمام ژتون‌های بانک تسویه شده‌اند. برای شروع یک بازی جدید، میز را ترک کنید و دوباره وارد شوید.";
+      box.append(title,note);
+      return true;
+    }
+    const cycle=game?.cycle_vote?.status==="open";
+    const time=game?.time_vote?.status==="open";
+    if(!cycle&&!time){box.classList.add("hidden");return false;}
+    const voteData=cycle?game.cycle_vote:game.time_vote;
+    const votes=voteData?.votes||{};
+    const myId=window.current21GameUser?.id;
+    const myVote=myId?votes[myId]:null;
+    const options=cycle
+      ?[{value:"continue",label:"ادامه ترتیب فعلی"},{value:"askechi",label:"آس‌کشی مجدد"}]
+      :(voteData.kind==="initial"
+        ?[{value:"1h",label:"۱ ساعت دیگر"},{value:"2h",label:"۲ ساعت دیگر"},{value:"3h",label:"۳ ساعت دیگر"}]
+        :[{value:"1h",label:"۱ ساعت دیگر"},{value:"2h",label:"۲ ساعت دیگر"},{value:"3h",label:"۳ ساعت دیگر"},{value:"end",label:"پایان بازی"}]);
+    const title=document.createElement("h3");
+    title.textContent=cycle?"چرخه بانکداری به پایان رسید":(voteData.kind==="initial"?"یک ساعت از شروع بازی گذشته است":"زمان توافق‌شده بازی به پایان رسیده است");
+    const note=document.createElement("p");
+    note.textContent=cycle?"همه بازیکنان رأی بدهند: ترتیب فعلی بانکداری ادامه پیدا کند یا بانکدار با آس‌کشی دوباره مشخص شود؟":(voteData.kind==="initial"?"دوستان، مایل هستید بازی چند ساعت دیگر ادامه پیدا کند؟":"بازی را تمدید می‌کنید یا به پایان می‌رسانید؟");
+    const optionsBox=document.createElement("div");optionsBox.className="vote-options";
+    for(const option of options){
+      const count=Object.values(votes).filter(v=>v===option.value).length;
+      const button=document.createElement("button");
+      button.type="button";button.className="vote-option"+(myVote===option.value?" selected":"");
+      button.textContent=option.label+" · "+count.toLocaleString("fa-IR")+" رأی";
+      button.disabled=!!myVote;
+      button.onclick=async()=>{
+        button.disabled=true;
+        const {error}=await window.supabase21Game.rpc("game_vote",{p_table_id:seatedTable,p_vote_type:cycle?"cycle":"time",p_choice:option.value});
+        if(error){alert("ثبت رأی انجام نشد: "+error.message);button.disabled=false;return;}
+        await renderLobby(lastTableIndex);
+      };
+      optionsBox.appendChild(button);
+    }
+    const progress=document.createElement("div");progress.className="vote-progress";
+    progress.textContent=myVote
+      ?"رأی شما ثبت شده است؛ منتظر رأی بقیه بازیکنان هستیم."
+      :Object.keys(votes).length.toLocaleString("fa-IR")+" از "+lastSeatsView.length.toLocaleString("fa-IR")+" نفر رأی داده‌اند.";
+    box.append(title,note,optionsBox,progress);
+    box.classList.remove("hidden");
+    return true;
+  }
   function scheduleTurnAutoAction(){
     // Auto-play is server-authoritative; a browser timer must never bypass the two-hand limit.
     if(autoTurnTimer)clearTimeout(autoTurnTimer);
@@ -263,7 +359,10 @@
     if(sequence!==renderSequence||seatedTable!==tableId)return;
     const seats=seatResult.data||[];
     const game=gameResult.data,gameError=gameResult.error;
+    if(game?.server_now){const serverMs=Date.parse(game.server_now);if(Number.isFinite(serverMs))serverClockOffset=serverMs-Date.now();}
     const me=window.current21GameUser?.id;
+    lastSeatsView=seats;lastTableIndex=tableIndex;
+    const voteOpen=renderVotePanel(gameError?null:game);
     const nextRound=game?.round_no??"idle";
     if(visualTableId!==tableId||visualRound!==nextRound){
       visualTableId=tableId;visualRound=nextRound;lastVisualBankAmount=null;seenCardKeys.clear();
@@ -283,11 +382,13 @@
       if(game?.status==="playing"&&!isMe&&animateHiddenBack){seenCardKeys.add(hiddenBackKey);newCardDealtThisRender=true;}
       const hiddenBack=game?.status==="playing"&&!isMe?'<span class="card-back playing-card '+(animateHiddenBack?'deal-in':'')+'" style="--deal-delay:'+(i*55)+'ms"></span>':"";
       const shownCards=revealedCards || privateCards || hiddenBack;
-      return '<div class="seat s'+i+' '+(isMe?"active ":"")+(isBanker?"banker ":"")+(isActive?"turn-active ":"")+(isPaused?"paused-player ":"")+'"><div class="avatar">'+(isBanker?"👑":"👤")+'</div><div class="name">'+name+'</div><div class="tag">'+(isBanker?"بانکدار":isPaused?"⏸ موقتاً آفلاین":isActive?"◀ نوبت فعلی":isMe?"شما":"بازیکن")+' · صندلی '+p.seat_no+'</div><div class="cards">'+shownCards+'</div><div class="seat-balance">موجودی: '+cash(p.profiles?.demo_chips||0)+' ریال · ژتون</div></div>';
+      return '<div data-user-id="'+p.user_id+'" class="seat s'+i+' '+(isMe?"active ":"")+(isBanker?"banker ":"")+(isActive?"turn-active ":"")+(isPaused?"paused-player ":"")+'"><div class="avatar">'+(isBanker?"👑":"👤")+'</div><div class="name">'+name+'</div><div class="tag">'+(isBanker?"بانکدار":isPaused?"⏸ موقتاً آفلاین":isActive?"◀ نوبت فعلی":isMe?"شما":"بازیکن")+' · صندلی '+p.seat_no+'</div><div class="cards">'+shownCards+'</div><div class="seat-balance">موجودی: '+cash(p.profiles?.demo_chips||0)+' ریال · ژتون</div></div>';
     }).join("");
+    lastGameView=gameError?null:game;lastSeatsView=seats;lastTableIndex=tableIndex;
+    updateTurnTimer(game?.turn_started_at,game?.active_user_id,game?.status==="playing"&&!gameError);
     const statusText=gameError?"خطای دریافت وضعیت بازی: "+gameError.message:(game?.message||"در انتظار شروع بازی");
     $("status").textContent=statusText;
-    $("handInfo").innerHTML=gameError?"وضعیت کارت‌ها دریافت نشد.":("آس‌کشی: "+((game?.askechi_cards||[]).map(x=>escapeHtml(x.card?.rank||"")+" "+escapeHtml(x.card?.suit||"")).join("، ")||"—")+" · کارت‌های شما: "+((game?.my_hand||[]).map(x=>cardHtml(x)).join(" ")||"—")+" · امتیاز: "+(game?.my_score||0)+" · ترتیب نوبت: خلاف عقربه ساعت از نفر بعدِ بانکدار");
+    $("handInfo").innerHTML=gameError?"وضعیت کارت‌ها دریافت نشد.":("آس‌کشی: "+((game?.askechi_cards||[]).map(x=>escapeHtml(x.card?.rank||"")+" "+escapeHtml(x.card?.suit||"")).join("، ")||"—")+" · کارت‌های شما: "+((game?.my_hand||[]).map(x=>cardHtml(x)).join(" ")||"—")+" · امتیاز: "+(game?.my_score||0)+" · شرط این دست: "+cash(game?.current_wager||stakes[tableIndex])+" ریال");
     if(!gameError&&newCardDealtThisRender&&window.play21Fx)window.play21Fx("card");
     $("cardChoices").innerHTML="";
     $("bankAmount").textContent=cash(game?.bank_amount??stakes[tableIndex]*3)+" ریال";
@@ -311,12 +412,18 @@
     $("drawCardBtn").dataset.action=isPausedMe?"resume":"draw";
     $("drawCardBtn").textContent=isPausedMe?"▶ بازگشت به بازی":"کارت بکش";
     scheduleTurnAutoAction(tableId,gameError?null:game,me,isMyTurn);
-    $("startGameBtn").classList.toggle("hidden",!!game&&!gameError&&game.status==="playing");
-    $("startGameBtn").textContent=game?.status==="settled"&&game?.banker_user_id&&Number(game?.bank_amount||0)>0&&Number(game?.banker_hands_played||0)<3&&Number(game?.bank_amount||0)<Number(stakes[tableIndex])*9?"ادامه بانکداری":"شروع دست / آس‌کشی";
+    const canManuallyStart=!!gameError||(!game?.game_started_at&&(!game||game.status==="waiting"));
+    $("startGameBtn").classList.toggle("hidden",!canManuallyStart||voteOpen||!!game?.game_finished);
+    $("startGameBtn").textContent="شروع آس‌کشی";
     $("startGameBtn").disabled=seats.length<2;
-    $("drawCardBtn").classList.toggle("hidden",!isMyTurn&&!isPausedMe);
-    $("standBtn").style.display=isMyTurn&&!game?.is_banker?"inline-block":"none";
-    $("closeBankBtn").style.display=isMyTurn&&game?.is_banker?"inline-block":"none";
+    const isPlayerTurn=isMyTurn&&!game?.is_banker&&!isPausedMe&&!voteOpen&&!game?.game_finished;
+    const handHasGoldenCard=(game?.my_hand||[]).some(card=>card.rank==="A"||card.rank==="10");
+    $("drawCardBtn").classList.toggle("hidden",!isPlayerTurn&&!isPausedMe);
+    $("drawTwoBtn").classList.toggle("hidden",!isPlayerTurn);
+    $("bankotBtn").classList.toggle("hidden",!isPlayerTurn||!handHasGoldenCard);
+    $("standBtn").style.display=isPlayerTurn?"inline-block":"none";
+    $("closeBankBtn").style.display=isMyTurn&&game?.is_banker&&!voteOpen&&!game?.game_finished?"inline-block":"none";
+    $("handoverBankBtn").classList.toggle("hidden",!game?.is_banker||bankAmount<Number(stakes[tableIndex])*9||voteOpen||game?.game_finished);
     $("nextPlayerBtn").style.display="none";$("nextRoundBtn").style.display="none";
   }
   let lastChatIds=new Set(),hasUnreadChat=false;
@@ -470,11 +577,21 @@
     autoTickTimer=setInterval(async()=>{
       if(seatedTable!==tableId)return;
       try{
+        const {data:state,error:stateError}=await client.rpc("game_my_hand",{p_table_id:tableId});
+        const votePending=state?.cycle_vote?.status==="open"||state?.time_vote?.status==="open";
+        const canAutoStart=state?.game_started_at&&!state?.game_finished&&!votePending&&Date.now()-Date.parse(state.turn_started_at||"")>=3500&&(
+          (state.status==="settled"&&state.banker_user_id)||
+          (state.status==="waiting"&&(state.pending_banker_id||state.vote_result==="askechi"))
+        );
+        if(!stateError&&canAutoStart){
+          const {error:startError}=await client.rpc("game_action",{p_table_id:tableId,p_action:"start"});
+          if(!startError)await renderLobby(i);
+        }
         const {data,error}=await client.rpc("game_auto_advance",{p_table_id:tableId});
         if(error)console.warn("auto turn tick:",error.message);
         if(data?.advanced)await renderLobby(i);
       }catch(e){console.warn("auto turn tick failed",e);}
-    },3000);
+    },1000);
     chatChannel=client.channel("table-chat-"+tableId)
       .on("postgres_changes",{event:"INSERT",schema:"public",table:"table_chat",filter:"table_id=eq."+tableId},payload=>{if(payload.new?.user_id!==window.current21GameUser?.id&&$("chatPanel").classList.contains("hidden")){$("chatUnreadDot").classList.remove("hidden");hasUnreadChat=true;}loadChat();}).subscribe();
     voiceChannel=client.channel("voice-table-"+tableId,{config:{private:true,broadcast:{self:false,ack:true}}}).on("broadcast",{event:"signal"},({payload})=>handleVoiceSignal(payload));
@@ -489,7 +606,7 @@
     const client=window.supabase21Game;
     const [seatResult,stateResult]=await Promise.all([
       client.from("table_seats").select("seat_no,user_id,profiles(username,display_name,demo_chips)").eq("table_id",tableId).order("seat_no"),
-      client.from("table_public_state").select("status,banker_user_id,active_user_id,bank_amount,round_no,public_message").eq("table_id",tableId).maybeSingle()
+      client.from("table_public_state").select("status,banker_user_id,active_user_id,bank_amount,round_no,public_message,updated_at").eq("table_id",tableId).maybeSingle()
     ]);
     if(seatResult.error)throw seatResult.error;
     if(stateResult.error)throw stateResult.error;
@@ -501,15 +618,17 @@
       const banker=state.banker_user_id===p.user_id,active=state.active_user_id===p.user_id;
       const name=escapeHtml(p.profiles?.display_name||p.profiles?.username||"بازیکن");
       const cards=state.status==="playing"?'<span class="card-back playing-card"></span>':"";
-      return '<div class="seat s'+i+' '+(banker?"banker ":"")+(active?"turn-active ":"")+'"><div class="avatar">'+(banker?"👑":"👤")+'</div><div class="name">'+name+'</div><div class="tag">'+(banker?"بانکدار":active?"◀ نوبت فعلی":"تماشاگر")+' · صندلی '+p.seat_no+'</div><div class="cards">'+cards+'</div><div class="seat-balance">موجودی: '+cash(p.profiles?.demo_chips||0)+' · ژتون</div></div>';
+      return '<div data-user-id="'+p.user_id+'" class="seat s'+i+' '+(banker?"banker ":"")+(active?"turn-active ":"")+'"><div class="avatar">'+(banker?"👑":"👤")+'</div><div class="name">'+name+'</div><div class="tag">'+(banker?"بانکدار":active?"◀ نوبت فعلی":"تماشاگر")+' · صندلی '+p.seat_no+'</div><div class="cards">'+cards+'</div><div class="seat-balance">موجودی: '+cash(p.profiles?.demo_chips||0)+' · ژتون</div></div>';
     }).join("");
+    updateTurnTimer(state.updated_at,state.active_user_id,state.status==="playing");
     $("status").textContent=state.public_message|| (state.status==="playing"?"بازی در جریان است":"در انتظار شروع بازی");
     $("bankAmount").textContent=cash(state.bank_amount||0)+" ریال";
     $("bankChips").textContent=state.bank_amount? "🪙 ژتون‌های بانک":"—";
     $("tableInfo").textContent="مبلغ پایه: "+cash(stakes[tableId-1])+" ریال · "+seats.length+" بازیکن حاضر · حالت تماشا";
     $("handInfo").textContent="شما فقط تماشاگر هستید؛ امکان کشیدن کارت یا تغییر بازی ندارید.";
     $("cardChoices").innerHTML="";
-    ["startGameBtn","drawCardBtn","standBtn","closeBankBtn","nextPlayerBtn","nextRoundBtn"].forEach(id=>$(id).classList.add("hidden"));
+    $("votePanel").classList.add("hidden");
+    ["startGameBtn","drawCardBtn","drawTwoBtn","bankotBtn","standBtn","closeBankBtn","handoverBankBtn","nextPlayerBtn","nextRoundBtn"].forEach(id=>$(id).classList.add("hidden"));
     $("leaveOnlineTable").classList.add("hidden");$("pauseOnlineTable").classList.add("hidden");
     $("voiceBtn").classList.add("hidden");$("chatBtn").classList.add("hidden");
   }
@@ -566,7 +685,7 @@
     const client=window.supabase21Game;if(!client||!seatedTable||actionInFlight)return;
     actionInFlight=true;
     if(window.unlock21Audio)window.unlock21Audio();
-    const actionButtons=["startGameBtn","drawCardBtn","standBtn","closeBankBtn"];
+    const actionButtons=["startGameBtn","drawCardBtn","drawTwoBtn","bankotBtn","standBtn","closeBankBtn","handoverBankBtn"];
     actionButtons.forEach(id=>{const el=$(id);if(el)el.disabled=true;});
     try{
       const tableAtStart=seatedTable;
@@ -602,8 +721,11 @@
     $("modal").addEventListener("click",e=>{if(e.target===$("modal")&&spectatorTable)leaveSpectator();});
     $("startGameBtn").addEventListener("click",()=>sendGameAction("start"));
     $("drawCardBtn").addEventListener("click",()=>sendGameAction($("drawCardBtn").dataset.action||"draw"));
+    $("drawTwoBtn").addEventListener("click",()=>sendGameAction("draw_two"));
+    $("bankotBtn").addEventListener("click",showBankotOptions);
     $("standBtn").addEventListener("click",()=>sendGameAction("stand"));
     $("closeBankBtn").addEventListener("click",()=>sendGameAction("close"));
+    $("handoverBankBtn").addEventListener("click",()=>sendGameAction("handover"));
     $("pauseOnlineTable").textContent="خروج موقت";
     $("pauseOnlineTable").addEventListener("click",()=>sendGameAction("pause"));
     $("chatBtn").onclick=()=>{$("chatPanel").classList.toggle("hidden");if(!$("chatPanel").classList.contains("hidden")){$("chatUnreadDot").classList.add("hidden");hasUnreadChat=false;loadChat();}};

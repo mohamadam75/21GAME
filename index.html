@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>بازی ۲۱</title>
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=10">
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -96,6 +96,23 @@
       </div>
     </div>
 
+    <div class="controls">
+      <div id="handInfo" class="hand-info"></div>
+      <div id="votePanel" class="vote-panel hidden"></div>
+      <div id="cardChoices" class="card-choices"></div>
+      <button id="startGameBtn" class="secondary hidden" type="button">شروع دست / آس‌کشی</button>
+      <div class="turn-actions">
+        <button id="drawCardBtn" class="stand hidden" type="button">کارت بکش</button>
+        <button id="drawTwoBtn" class="stand hidden" type="button">دو کارت بده</button>
+        <button id="bankotBtn" class="stand hidden" type="button">بانکت</button>
+        <button id="standBtn" class="stand">بستم</button>
+        <button id="closeBankBtn" class="stand" style="display:none">بسته</button>
+        <button id="handoverBankBtn" class="stand hidden" type="button">تحویل بانکداری</button>
+      </div>
+      <button id="nextPlayerBtn" class="secondary" style="display:none">شروع بازی با نفر بعد</button>
+      <button id="nextRoundBtn" class="secondary">شروع دور بعد بانکداری</button>
+    </div>
+
     <div class="poker-table">
       <div class="table-inner">
         <div class="bank-center">
@@ -119,16 +136,7 @@
       <small id="voiceNote">وویس خاموش است.</small>
     </div>
 
-    <div class="controls">
-      <div id="handInfo" class="hand-info"></div>
-      <div id="cardChoices" class="card-choices"></div>
-      <button id="startGameBtn" class="secondary hidden" type="button">شروع دست / آس‌کشی</button>
-      <button id="drawCardBtn" class="stand hidden" type="button">کشیدن کارت</button>
-      <button id="standBtn" class="stand">بستم</button>
-      <button id="closeBankBtn" class="stand" style="display:none">بسته</button>
-      <button id="nextPlayerBtn" class="secondary" style="display:none">شروع بازی با نفر بعد</button>
-      <button id="nextRoundBtn" class="secondary">شروع دور بعد بانکداری</button>
-    </div>
+
   </div>
 </div>
 
@@ -142,7 +150,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase-config.js"></script>
-<script src="auth.js?v=23"></script>
+<script src="auth.js?v=25"></script>
 <script src="script.js?v=5"></script>
 </body>
 </html>
