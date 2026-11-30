@@ -475,7 +475,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path=public
-as $
+as $$
 declare
   uid uuid:=auth.uid();
   priv public.table_private_state;
@@ -560,7 +560,7 @@ begin
   end if;
   return jsonb_build_object('ok',true,'votes',votes,'vote_count',vote_count,'seat_count',seat_count);
 end;
-$;
+$$;
 revoke all on function public.game_vote(integer,text,text) from public;
 grant execute on function public.game_vote(integer,text,text) to authenticated;
 
