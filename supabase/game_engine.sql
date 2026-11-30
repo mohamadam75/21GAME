@@ -127,6 +127,7 @@ begin
           where table_id=p_table_id;
         return jsonb_build_object('status','waiting','cycle_vote',true,'pending_banker_id',next_uid);
       end if;
+      gs:=jsonb_set(gs,'{pending_banker_id}','null'::jsonb,true);
       gs:=jsonb_set(gs,'{banker_hands_played}','0'::jsonb,true);
     end if;
     if next_uid is null then raise exception 'need_two_players'; end if;
@@ -214,6 +215,7 @@ begin
       bank_amount=t.stake*3,round_no=coalesce(ps.round_no,0)+1,public_message='بانکدار بعدی طبق ترتیب قبلی انتخاب شد',updated_at=now()
       where table_id=p_table_id;
   elsif p_action='start' then
+    if coalesce((priv.game_state->>'game_finished')::boolean,false) then raise exception 'game_finished'; end if;
     if ps.status='playing' then raise exception 'game_already_running'; end if;
     if ps.status='settled' and ps.banker_user_id is not null and ps.bank_amount>0 then
       update public.profiles set demo_chips=demo_chips+ps.bank_amount where id=ps.banker_user_id;
