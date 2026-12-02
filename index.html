@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>بازی ۲۱</title>
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -98,22 +98,23 @@
 <div id="modal" class="modal hidden">
   <div class="modal-card">
     <button id="closeModal" class="close">×</button>
-    <h2 id="modalTitle"></h2>
+    <div class="table-topbar">
+      <h2 id="modalTitle"></h2>
+            <details class="table-actions-menu" id="tableActionsMenu">
+            <summary aria-label="ابزارهای میز"><span class="table-menu-icon">☰</span><span>ابزارهای میز</span><span class="table-menu-chevron">⌄</span></summary>
+            <div class="table-utility-bar" aria-label="ابزارهای میز">
+              <button id="pauseOnlineTable" class="utility-btn secondary hidden" type="button" title="خروج موقت">⏸ خروج موقت</button>
+              <button id="leaveOnlineTable" class="utility-btn leave-btn secondary hidden" type="button" title="ترک میز">🚪 ترک میز</button>
+              <button id="leaveSpectator" class="utility-btn leave-btn secondary hidden" type="button">خروج از تماشا</button>
+              <div class="social-tools">
+                <button id="soundToggle" class="social-btn" title="صدای کشیدن کارت">🔊 صدا</button>
+                <button id="voiceBtn" class="social-btn">🎙 وویس</button>
+                <button id="chatBtn" class="social-btn">💬 پیام‌ها <span id="chatUnreadDot" class="unread-dot hidden"></span></button>
+              </div>
+            </div>
+          </details>
+    </div>
     <div id="tableInfo" class="table-info"></div>
-
-    <details class="table-actions-menu" id="tableActionsMenu">
-      <summary aria-label="ابزارهای میز"><span class="table-menu-icon">☰</span><span>ابزارهای میز</span><span class="table-menu-chevron">⌄</span></summary>
-      <div class="table-utility-bar" aria-label="ابزارهای میز">
-        <button id="pauseOnlineTable" class="utility-btn secondary hidden" type="button" title="خروج موقت">⏸ خروج موقت</button>
-        <button id="leaveOnlineTable" class="utility-btn leave-btn secondary hidden" type="button" title="ترک میز">🚪 ترک میز</button>
-        <button id="leaveSpectator" class="utility-btn leave-btn secondary hidden" type="button">خروج از تماشا</button>
-        <div class="social-tools">
-          <button id="soundToggle" class="social-btn" title="صدای کشیدن کارت">🔊 صدا</button>
-          <button id="voiceBtn" class="social-btn">🎙 وویس</button>
-          <button id="chatBtn" class="social-btn">💬 پیام‌ها <span id="chatUnreadDot" class="unread-dot hidden"></span></button>
-        </div>
-      </div>
-    </details>
 
     <div class="controls">
       <div id="handInfo" class="hand-info"></div>
