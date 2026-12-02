@@ -647,3 +647,132 @@ button{
 .win-loss-table tr:last-child td{border-bottom:0}
 .win-loss-table .net-positive{color:#70d6a0;font-weight:700}
 .win-loss-table .net-negative{color:#ff9292;font-weight:700}
+
+
+/* ===== 21Game luxury casino redesign ===== */
+:root{
+  --casino-gold:#e6bd65;
+  --casino-gold-light:#ffe6a0;
+  --casino-gold-deep:#81551e;
+  --casino-black:#080808;
+  --casino-panel:#171512;
+}
+body{
+  background:
+    radial-gradient(ellipse at 50% -18%,rgba(156,105,35,.24),transparent 48%),
+    radial-gradient(ellipse at 8% 90%,rgba(99,66,25,.13),transparent 32%),
+    linear-gradient(145deg,#050505 0%,#11100e 48%,#050505 100%);
+  color:#f4ead4;
+}
+.topbar{
+  background:linear-gradient(180deg,rgba(10,9,8,.97),rgba(22,18,13,.94));
+  border-bottom:1px solid rgba(230,189,101,.45);
+  box-shadow:0 7px 28px rgba(0,0,0,.45),0 1px 0 rgba(255,225,150,.12);
+}
+.topbar h1{color:#f6d88d;text-shadow:0 1px 12px rgba(226,174,75,.25)}
+.topbar p,.meta{color:#c2b49a}
+.menu-btn,.sound-btn,.social-btn,.secondary,.menu-head button{
+  background:linear-gradient(145deg,#29231a,#11100e);
+  border:1px solid rgba(219,174,91,.38);
+  color:#f5dfad;
+  box-shadow:inset 0 1px rgba(255,255,255,.08),0 4px 12px rgba(0,0,0,.24);
+}
+.menu-btn:hover,.sound-btn:hover,.social-btn:hover,.secondary:hover,.menu-head button:hover{
+  background:linear-gradient(145deg,#49371d,#1b1711);
+  border-color:#e6bd65;
+}
+.balance,.hero,.table-card,.controls,.chat-panel,.rules-card{
+  background:linear-gradient(145deg,rgba(34,28,20,.97),rgba(13,12,10,.98));
+  border:1px solid rgba(205,158,73,.28);
+  box-shadow:0 12px 32px rgba(0,0,0,.32),inset 0 1px rgba(255,230,170,.06);
+}
+.hero{border-radius:18px}
+.hero h2,.table-card h3{color:#f6dda0}
+.table-card{position:relative;overflow:hidden}
+.table-card:before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(110deg,transparent,rgba(230,189,101,.045),transparent);
+}
+.table-card:hover{border-color:rgba(255,216,133,.72);box-shadow:0 14px 36px rgba(0,0,0,.42),0 0 20px rgba(195,139,48,.12)}
+.amount,.balance strong{color:#f3ce78;text-shadow:0 0 12px rgba(218,166,71,.18)}
+.join{
+  background:linear-gradient(180deg,#ffe7a0 0%,#d5a44d 45%,#8b5a1c 100%);
+  border:1px solid #ffebad;color:#211506;
+  box-shadow:inset 0 1px rgba(255,255,255,.65),0 5px 16px rgba(176,120,34,.24);
+}
+.join:hover{filter:brightness(1.12);transform:translateY(-1px)}
+.modal{background:rgba(0,0,0,.86);backdrop-filter:blur(9px)}
+.modal-card{
+  width:min(1120px,100%);
+  background:linear-gradient(155deg,#211b13 0%,#0b0a09 52%,#19140e 100%);
+  border:1px solid rgba(238,194,105,.55);
+  box-shadow:0 30px 90px rgba(0,0,0,.8),0 0 36px rgba(173,119,39,.12),inset 0 1px rgba(255,235,179,.12);
+}
+.close{background:linear-gradient(145deg,#46331a,#17120b);border:1px solid #a77a35;color:#ffe4a0}
+.table-info{color:#d6c6a8}
+.poker-table{
+  width:min(100%,1000px);
+  height:auto;
+  aspect-ratio:5/3;
+  min-height:420px;
+  max-height:620px;
+  border:0;
+  border-radius:0;
+  background:#090807 url("assets/casino-table.svg") center center/100% 100% no-repeat;
+  box-shadow:0 22px 48px rgba(0,0,0,.72),0 0 30px rgba(193,139,56,.14);
+  margin:14px auto 22px;
+}
+.table-inner{
+  inset:15% 12%;
+  border:1px solid rgba(233,190,103,.28);
+  box-shadow:inset 0 0 28px rgba(0,0,0,.35),0 0 18px rgba(220,170,80,.06);
+}
+.bank-center{
+  padding:12px 22px;border-radius:18px;
+  background:radial-gradient(ellipse,rgba(5,5,5,.82),rgba(5,5,5,.34) 72%,transparent);
+  text-shadow:0 2px 5px #000;
+}
+.bank-center strong{color:#ffe4a0;text-shadow:0 0 16px rgba(235,188,91,.24)}
+.bank-center small{color:#e2c98d}
+.status{color:#ffe2a0}
+.seat .avatar{
+  background:radial-gradient(circle at 35% 25%,#66502b,#21180d 68%,#090807);
+  border:2px solid #c69a4c;
+  box-shadow:0 4px 16px rgba(0,0,0,.75),inset 0 1px rgba(255,235,180,.22);
+}
+.seat.active .avatar{
+  border-color:#fff0ae;
+  box-shadow:0 0 0 3px rgba(230,189,101,.24),0 0 24px rgba(255,203,93,.62),0 4px 16px #000;
+}
+.seat.banker .avatar{
+  border-color:#ffe09a;
+  background:radial-gradient(circle at 35% 25%,#a77b32,#30200d 68%,#090807);
+}
+.seat .name{color:#fff1d0;text-shadow:0 2px 4px #000}
+.seat .tag{color:#f3d48e;text-shadow:0 2px 4px #000}
+.seat-balance{color:#e1d0ad;text-shadow:0 2px 4px #000}
+.controls{background:linear-gradient(145deg,rgba(35,28,19,.96),rgba(12,11,9,.98))}
+.hand-info{color:#f2dfb9}
+.stand{
+  background:linear-gradient(180deg,#ffe7a0,#d7a34a 55%,#8d5b1d);
+  border:1px solid #f9df9c;color:#201608;
+  box-shadow:inset 0 1px rgba(255,255,255,.65),0 5px 15px rgba(0,0,0,.3);
+}
+.stand:hover{filter:brightness(1.12)}
+.playing-card{box-shadow:0 5px 14px rgba(0,0,0,.55);border:1px solid #d8c9a9}
+.side-menu{background:linear-gradient(160deg,#20190f,#090807);border-left:1px solid rgba(230,189,101,.35)}
+.menu-item{background:linear-gradient(145deg,#2b2114,#13100c);border:1px solid rgba(209,164,84,.18);color:#f3dfb6}
+.menu-item:hover{background:linear-gradient(145deg,#49351a,#21170c);border-color:#b98a42}
+.rules-content{color:#e1d4bd}
+.rules-content h3{color:#f3d18b}
+.chat-panel{background:linear-gradient(145deg,#17120d,#090807)}
+.chat-msg{background:#282015;border:1px solid rgba(220,175,91,.15)}
+.chat-compose input{background:#211a12;border:1px solid rgba(220,175,91,.22);color:#fff0d2}
+.chat-compose button{background:linear-gradient(180deg,#ffe7a0,#bd8737);color:#1c1206}
+@media(max-width:700px){
+  .poker-table{min-height:0;height:auto;aspect-ratio:5/3;max-height:none;background-size:100% 100%}
+  .table-inner{inset:16% 12%}
+  .modal-card{padding:18px 10px}
+  .seat{width:108px}
+  .seat .avatar{width:48px;height:48px}
+}
