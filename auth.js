@@ -128,7 +128,7 @@
 (function(){
   const $=id=>document.getElementById(id);
   let channel=null, chatChannel=null, voiceChannel=null, seatedTable=null, spectatorTable=null, spectatorChannel=null, presenceTimer=null, actionInFlight=false, autoTurnTimer=null, autoTurnTimerKey=null;
-  let voiceEnabled=false, localStream=null;
+  let voiceEnabled=false, localStream=null,autoTickInFlight=false,lobbyRenderTimer=null;
   let timerUiInterval=null,lastGameView=null,lastSeatsView=[],lastTableIndex=null,serverClockOffset=0;
   let visualTableId=null, visualRound=null, lastVisualBankAmount=null, renderSequence=0, autoTickTimer=null;
   const seenCardKeys=new Set();
@@ -248,6 +248,13 @@
     const counts=Array(10).fill(0);
     (data||[]).forEach(row=>{const i=Number(row.table_id)-1;if(i>=0&&i<counts.length)counts[i]++;});
     counts.forEach((n,i)=>{const el=$("onlineCount"+i);if(el)el.textContent="آنلاین: "+cash(n)+" نفر";});
+  }
+  function queueLobbyRender(tableIndex){
+    if(lobbyRenderTimer)clearTimeout(lobbyRenderTimer);
+    lobbyRenderTimer=setTimeout(()=>{
+      lobbyRenderTimer=null;
+      if(seatedTable===tableIndex+1)renderLobby(tableIndex).catch(console.error);
+    },90);
   }
   function updateTurnTimer(startAt,activeUserId,playing){
     if(timerUiInterval)clearInterval(timerUiInterval);
@@ -581,28 +588,37 @@
     if(voiceChannel)await client.removeChannel(voiceChannel);
     voiceChannelReady=false;
     channel=client.channel("table-seats-"+tableId)
-      .on("postgres_changes",{event:"*",schema:"public",table:"table_seats",filter:"table_id=eq."+tableId},()=>{renderLobby(i).catch(console.error);refreshOccupancy();if(voiceEnabled)syncVoicePeers().catch(e=>console.warn("voice peer sync:",e));})
-      .on("postgres_changes",{event:"*",schema:"public",table:"table_public_state",filter:"table_id=eq."+tableId},()=>renderLobby(i).catch(console.error))
+      .on("postgres_changes",{event:"*",schema:"public",table:"table_seats",filter:"table_id=eq."+tableId},()=>{queueLobbyRender(i);refreshOccupancy();if(voiceEnabled)syncVoicePeers().catch(e=>console.warn("voice peer sync:",e));})
+      .on("postgres_changes",{event:"*",schema:"public",table:"table_public_state",filter:"table_id=eq."+tableId},()=>queueLobbyRender(i))
       .subscribe();
     if(autoTickTimer)clearInterval(autoTickTimer);
     autoTickTimer=setInterval(async()=>{
-      if(seatedTable!==tableId)return;
+      if(seatedTable!==tableId||autoTickInFlight)return;
+      const me=window.current21GameUser?.id;
+      const now=Date.now()+serverClockOffset;
+      const liveSeats=lastSeatsView.filter(p=>Number.isFinite(Date.parse(p.last_seen_at))&&now-Date.parse(p.last_seen_at)<75000).sort((a,b)=>a.seat_no-b.seat_no);
+      // Only the lowest-seat online client drives server-side auto-advance.
+      // This prevents every connected player from locking the same game row every second.
+      if(!liveSeats.length||liveSeats[0].user_id!==me)return;
+      autoTickInFlight=true;
       try{
         const {data:state,error:stateError}=await client.rpc("game_my_hand",{p_table_id:tableId});
+        if(stateError)throw stateError;
         const votePending=state?.cycle_vote?.status==="open"||state?.time_vote?.status==="open";
-        const canAutoStart=state?.game_started_at&&!state?.game_finished&&!votePending&&Date.now()-Date.parse(state.turn_started_at||"")>=3500&&(
+        const canAutoStart=state?.game_started_at&&!state?.game_finished&&!votePending&&Date.now()+serverClockOffset-Date.parse(state.turn_started_at||"")>=3500&&(
           (state.status==="settled"&&state.banker_user_id)||
           (state.status==="waiting"&&(state.pending_banker_id||state.vote_result==="askechi"))
         );
-        if(!stateError&&canAutoStart){
+        if(canAutoStart){
           const {error:startError}=await client.rpc("game_action",{p_table_id:tableId,p_action:"start"});
-          if(!startError)await renderLobby(i);
+          if(!startError)queueLobbyRender(i);
         }
         const {data,error}=await client.rpc("game_auto_advance",{p_table_id:tableId});
         if(error)console.warn("auto turn tick:",error.message);
-        if(data?.advanced)await renderLobby(i);
+        if(data?.advanced)queueLobbyRender(i);
       }catch(e){console.warn("auto turn tick failed",e);}
-    },1000);
+      finally{autoTickInFlight=false;}
+    },1500);
     chatChannel=client.channel("table-chat-"+tableId)
       .on("postgres_changes",{event:"INSERT",schema:"public",table:"table_chat",filter:"table_id=eq."+tableId},payload=>{if(payload.new?.user_id!==window.current21GameUser?.id&&$("chatPanel").classList.contains("hidden")){$("chatUnreadDot").classList.remove("hidden");hasUnreadChat=true;}loadChat();}).subscribe();
     voiceChannel=client.channel("voice-table-"+tableId,{config:{private:true,broadcast:{self:false,ack:true}}}).on("broadcast",{event:"signal"},({payload})=>handleVoiceSignal(payload));
@@ -711,7 +727,7 @@
       if(error)throw error;
       if(seatedTable===tableAtStart){
         if(data?.message)$("status").textContent=data.message;
-        renderLobby(tableAtStart-1).catch(console.error);
+        queueLobbyRender(tableAtStart-1);
       }
       if(window.refresh21GameProfile)window.refresh21GameProfile().catch(console.warn);
       if(action==="pause"){schedulePauseKick(tableAtStart);$("modal").classList.add("hidden");}
