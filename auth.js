@@ -615,7 +615,7 @@
   async function renderSpectatorLobby(tableId){
     const client=window.supabase21Game;
     const [seatResult,stateResult]=await Promise.all([
-      client.from("table_seats").select("seat_no,user_id,profiles(username,display_name,demo_chips)").eq("table_id",tableId).order("seat_no"),
+      client.from("table_seats").select("seat_no,user_id,last_seen_at,profiles(username,display_name,demo_chips)").eq("table_id",tableId).order("seat_no"),
       client.from("table_public_state").select("status,banker_user_id,active_user_id,bank_amount,round_no,public_message,updated_at").eq("table_id",tableId).maybeSingle()
     ]);
     if(seatResult.error)throw seatResult.error;
