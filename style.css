@@ -835,3 +835,81 @@ body{
   .s4{left:1px !important}
   .table-inner{inset:70px 31px 65px !important}
 }
+
+
+/* Mobile-first table layout and compact table actions menu */
+.table-actions-menu{margin:8px 0 12px;position:relative;z-index:12}
+.table-actions-menu>summary{
+  list-style:none;display:flex;align-items:center;gap:10px;width:max-content;
+  min-height:42px;padding:8px 14px;border:1px solid rgba(240,199,94,.38);
+  border-radius:12px;background:linear-gradient(135deg,#26364a,#172334);
+  color:#f5d77b;font-weight:700;cursor:pointer;user-select:none
+}
+.table-actions-menu>summary::-webkit-details-marker{display:none}
+.table-menu-icon{font-size:18px}
+.table-menu-chevron{margin-inline-start:8px;font-size:18px;transition:transform .2s}
+.table-actions-menu[open] .table-menu-chevron{transform:rotate(180deg)}
+.table-actions-menu .table-utility-bar{
+  display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:12px;margin-top:8px;
+  border:1px solid rgba(240,199,94,.2);border-radius:14px;background:#101a28;
+  box-shadow:0 12px 28px rgba(0,0,0,.32)
+}
+.table-actions-menu .utility-btn{width:auto;min-width:0;margin:0}
+.table-actions-menu .social-tools{display:flex;flex:1;gap:8px;margin:0}
+.table-actions-menu .social-btn{margin:0;min-height:42px}
+@media(max-width:700px){
+  .modal{padding:0;align-items:stretch}
+  .modal-card{
+    width:100%;height:100dvh;max-height:100dvh;overflow-y:auto;
+    border-radius:0;padding:12px 10px calc(18px + env(safe-area-inset-bottom));
+    border:0
+  }
+  #modalTitle{font-size:19px;padding-inline-start:42px;margin:2px 0 6px}
+  .close{top:10px;left:10px;width:36px;height:36px;z-index:20}
+  .table-info{font-size:12px;margin:4px 0 8px}
+  .table-actions-menu{margin:8px 0}
+  .table-actions-menu>summary{width:100%;justify-content:center;min-height:44px}
+  .table-actions-menu .table-utility-bar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px}
+  .table-actions-menu .utility-btn,.table-actions-menu .social-btn{width:100%;min-height:44px;padding:9px 7px;font-size:12px}
+  .table-actions-menu .social-tools{display:contents}
+  .controls{padding:10px;margin-top:8px;border-radius:13px}
+  .hand-info{font-size:13px;min-height:26px;margin-bottom:8px}
+  .turn-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .turn-actions .stand{margin-top:0;min-height:44px;font-size:14px;padding:9px 6px}
+  .controls>.secondary{min-height:42px}
+  .poker-table{
+    width:100%;height:clamp(330px,62vh,470px);margin:14px auto 20px;
+    border-width:9px;border-radius:48% / 34%;overflow:visible
+  }
+  .poker-table::before{inset:7px}
+  .table-inner{inset:20% 15%;border-width:1px}
+  .bank-center strong{font-size:clamp(17px,5vw,23px)}
+  .bank-center small{font-size:10px}
+  .chips{min-height:28px;margin-bottom:3px}
+  .chip-token{width:23px;height:23px;flex-basis:23px}
+  .seat{width:clamp(76px,22vw,100px);z-index:3}
+  .seat .avatar{width:42px;height:42px;font-size:19px;border-width:2px}
+  .seat .name{font-size:10px;max-width:100%;overflow-wrap:anywhere}
+  .seat .tag{font-size:9px;height:13px}
+  .seat-balance{font-size:8px;white-space:normal;line-height:1.35}
+  .seat .cards{min-height:42px;gap:1px;margin-top:2px}
+  .seat .cards .playing-card,.seat .cards .playing-card.mini{width:23px;height:34px;margin:0;border-radius:4px}
+  .seat .cards .playing-card .rank,.seat .cards .playing-card.mini .rank{font-size:10px}
+  .seat .cards .playing-card .suit,.seat .cards .playing-card.mini .suit{font-size:12px}
+  .s0{top:-18px;left:calc(50% - 50px)}
+  .s3{bottom:-22px;left:calc(50% - 50px)}
+  .s1{top:19%;right:-3px}
+  .s2{bottom:7%;right:1px}
+  .s4{bottom:7%;left:1px}
+  .s5{top:19%;left:-3px}
+  .chat-panel{margin-top:10px}
+}
+@media(max-width:380px){
+  .poker-table{height:330px}
+  .seat{width:76px}
+  .seat .avatar{width:36px;height:36px}
+  .seat .cards .playing-card,.seat .cards .playing-card.mini{width:20px;height:30px}
+  .seat .cards .playing-card .rank,.seat .cards .playing-card.mini .rank{font-size:9px}
+  .seat .cards .playing-card .suit,.seat .cards .playing-card.mini .suit{font-size:11px}
+  .s0,.s3{left:calc(50% - 38px)}
+}
