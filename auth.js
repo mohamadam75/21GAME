@@ -418,10 +418,12 @@
     $("startGameBtn").classList.toggle("hidden",!canManuallyStart||voteOpen||!!game?.game_finished);
     $("startGameBtn").textContent="شروع آس‌کشی";
     $("startGameBtn").disabled=seats.length<2;
-    const isPlayerTurn=isMyTurn&&!game?.is_banker&&!isPausedMe&&!voteOpen&&!game?.game_finished;
+    const canActNow=isMyTurn&&!isPausedMe&&!voteOpen&&!game?.game_finished;
+    const isPlayerTurn=canActNow&&!game?.is_banker;
     const handHasGoldenCard=(game?.my_hand||[]).some(card=>card.rank==="A"||card.rank==="10");
-    $("drawCardBtn").classList.toggle("hidden",!isPlayerTurn&&!isPausedMe);
-    $("drawTwoBtn").classList.toggle("hidden",!isPlayerTurn);
+    // The banker also plays their hand after the player stands; keep draw controls available on the banker's turn.
+    $("drawCardBtn").classList.toggle("hidden",!canActNow&&!isPausedMe);
+    $("drawTwoBtn").classList.toggle("hidden",!canActNow);
     $("bankotBtn").classList.toggle("hidden",!isPlayerTurn||!handHasGoldenCard);
     $("standBtn").style.display=isPlayerTurn?"inline-block":"none";
     $("closeBankBtn").style.display=isMyTurn&&game?.is_banker&&!voteOpen&&!game?.game_finished?"inline-block":"none";
