@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 960">
+<defs>
+ <linearGradient id="leather" x2="0" y2="1"><stop stop-color="#242321"/><stop offset=".48" stop-color="#090909"/><stop offset="1" stop-color="#191714"/></linearGradient>
+ <radialGradient id="felt"><stop stop-color="#292723"/><stop offset=".62" stop-color="#151412"/><stop offset="1" stop-color="#080808"/></radialGradient>
+ <linearGradient id="gold" x1="0" y1="0" x2="0.15" y2="1"><stop stop-color="#fff2ad"/><stop offset=".16" stop-color="#b77b22"/><stop offset=".32" stop-color="#fff0a0"/><stop offset=".48" stop-color="#6b3d0d"/><stop offset=".68" stop-color="#f8d56b"/><stop offset=".84" stop-color="#7c4a14"/><stop offset="1" stop-color="#fbe6a0"/></linearGradient>
+ <linearGradient id="goldEdge" x2="0" y2="1"><stop stop-color="#fff8d2"/><stop offset=".3" stop-color="#d79c3e"/><stop offset=".65" stop-color="#6d3c0d"/><stop offset="1" stop-color="#f9dc82"/></linearGradient>
+ <pattern id="grain" width="17" height="17" patternUnits="userSpaceOnUse"><path d="M0 8L8 0M9 17L17 9" stroke="#fff" stroke-opacity=".035" stroke-width="1"/><circle cx="4" cy="4" r=".8" fill="#fff" opacity=".06"/></pattern>
+ <pattern id="ornament" width="90" height="90" patternUnits="userSpaceOnUse"><path d="M45 10C60 25 60 37 45 45C30 37 30 25 45 10ZM45 80C30 65 30 53 45 45C60 53 60 65 45 80Z" fill="none" stroke="#b89a5c" stroke-opacity=".07" stroke-width="2"/><path d="M10 45Q45 18 80 45Q45 72 10 45Z" fill="none" stroke="#b89a5c" stroke-opacity=".045"/></pattern>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="15"/></filter>
+ <filter id="soft"><feGaussianBlur stdDeviation="3"/></filter>
+ <filter id="noise"><feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .4 0 0 0 0 .34 0 0 0 0 .22 0 0 0 .13 0"/></filter>
+ <radialGradient id="glow"><stop stop-color="#ffe7a0" stop-opacity=".85"/><stop offset="1" stop-color="#f0b84c" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="1600" height="960" fill="#050505"/>
+<ellipse cx="800" cy="490" rx="770" ry="440" fill="#000" opacity=".9" filter="url(#shadow)"/>
+<path d="M800 16C1210 16 1565 70 1578 480C1590 830 1250 944 800 944C350 944 10 830 22 480C35 70 390 16 800 16Z" fill="url(#leather)" stroke="#281b0d" stroke-width="34"/>
+<path d="M800 25C1200 25 1552 78 1560 480C1568 820 1230 927 800 927C370 927 32 820 40 480C48 78 400 25 800 25Z" fill="none" stroke="url(#gold)" stroke-width="13"/>
+<path d="M800 48C1190 48 1527 96 1534 480C1540 800 1210 900 800 900C390 900 60 800 66 480C73 96 410 48 800 48Z" fill="none" stroke="#050505" stroke-width="17"/>
+<path d="M800 52C1180 52 1512 102 1518 480C1524 790 1200 886 800 886C400 886 76 790 82 480C88 102 420 52 800 52Z" fill="url(#felt)" stroke="url(#goldEdge)" stroke-width="4"/>
+<path d="M800 72C1170 72 1492 116 1498 480C1504 770 1180 864 800 864C420 864 96 770 102 480C108 116 430 72 800 72Z" fill="url(#ornament)" opacity=".95"/>
+<path d="M800 72C1170 72 1492 116 1498 480C1504 770 1180 864 800 864C420 864 96 770 102 480C108 116 430 72 800 72Z" fill="url(#grain)" opacity=".7"/>
+<path d="M800 93C1160 93 1468 132 1475 480C1480 748 1165 842 800 842C435 842 120 748 125 480C132 132 440 93 800 93Z" fill="none" stroke="#d5a64e" stroke-opacity=".6" stroke-width="2"/>
+<path d="M180 480H1420" stroke="url(#gold)" stroke-width="2" opacity=".55"/>
+<path d="M180 480H1420" stroke="#fff2c0" stroke-width=".7" opacity=".35"/>
+<g fill="none" stroke="url(#gold)" stroke-width="4" opacity=".9">
+ <path d="M160 140Q210 75 290 85Q230 100 205 165Q180 210 130 220"/>
+ <path d="M1440 140Q1390 75 1310 85Q1370 100 1395 165Q1420 210 1470 220"/>
+ <path d="M160 820Q210 885 290 875Q230 860 205 795Q180 750 130 740"/>
+ <path d="M1440 820Q1390 885 1310 875Q1370 860 1395 795Q1420 750 1470 740"/>
+</g>
+<g fill="url(#gold)" stroke="#3a240b" stroke-width="5">
+ <path d="M800 10C770 48 744 65 744 91C744 127 770 148 800 158C830 148 856 127 856 91C856 65 830 48 800 10Z"/>
+ <path d="M800 802C770 840 744 857 744 883C744 919 770 940 800 950C830 940 856 919 856 883C856 857 830 840 800 802Z"/>
+</g>
+<g fill="#17120b" stroke="#f6d57b" stroke-width="3">
+ <path d="M800 36C780 59 768 75 768 94C768 115 784 130 800 137C816 130 832 115 832 94C832 75 820 59 800 36Z"/>
+ <path d="M800 828C780 851 768 867 768 886C768 907 784 922 800 929C816 922 832 907 832 886C832 867 820 851 800 828Z"/>
+</g>
+<g fill="url(#gold)" opacity=".95">
+ <path d="M800 398C773 365 748 364 737 385C726 408 746 431 800 480C854 431 874 408 863 385C852 364 827 365 800 398Z"/>
+ <path d="M800 480C786 510 779 530 800 558C821 530 814 510 800 480Z"/>
+ <path d="M765 393L748 350L777 372L800 340L823 372L852 350L835 393" fill="none" stroke="#d6a14b" stroke-width="7"/>
+ <circle cx="800" cy="330" r="8"/>
+</g>
+<g fill="url(#glow)" opacity=".6">
+ <ellipse cx="190" cy="116" rx="115" ry="22"/><ellipse cx="1410" cy="116" rx="115" ry="22"/>
+ <ellipse cx="190" cy="844" rx="115" ry="22"/><ellipse cx="1410" cy="844" rx="115" ry="22"/>
+</g>
+<rect width="1600" height="960" filter="url(#noise)" opacity=".18"/>
+</svg>
