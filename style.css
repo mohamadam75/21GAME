@@ -913,3 +913,19 @@ body{
   .seat .cards .playing-card .suit,.seat .cards .playing-card.mini .suit{font-size:11px}
   .s0,.s3{left:calc(50% - 38px)}
 }
+
+
+/* Compact table toolbar shares the title row; no vertical space stolen from felt */
+.table-topbar{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:42px;margin:0 0 3px}
+.table-topbar #modalTitle{margin:0;flex:1;min-width:0}
+.table-topbar .table-actions-menu{margin:0;flex:0 0 auto}
+.table-topbar .table-actions-menu>summary{width:auto;min-height:38px;padding:6px 11px}
+.table-topbar .table-actions-menu .table-utility-bar{position:absolute;top:calc(100% + 6px);inset-inline-end:0;width:min(310px,calc(100vw - 28px));z-index:50}
+@media(max-width:700px){
+ .table-topbar{min-height:38px;margin:0 0 1px;padding-inline:42px 0}
+ .table-topbar #modalTitle{font-size:18px;text-align:start}
+ .table-topbar .table-actions-menu>summary{min-height:36px;padding:5px 9px;font-size:12px}
+ .table-topbar .table-actions-menu .table-utility-bar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(285px,calc(100vw - 24px))}
+ .table-info{margin:1px 0 4px!important;font-size:11px!important}
+ .poker-table{margin-top:4px!important;height:clamp(370px,70vh,540px)!important}
+}
