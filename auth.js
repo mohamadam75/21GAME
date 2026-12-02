@@ -381,6 +381,7 @@
       if(!p)return '<div class="seat s'+i+'"><div class="avatar">＋</div><div class="name">صندلی خالی</div><div class="tag"></div><div class="cards"></div><div class="seat-balance">—</div></div>';
       const isMe=p.user_id===me, isBanker=!gameError&&game?.banker_user_id===p.user_id;
       const isActive=!gameError&&game?.active_user_id===p.user_id;
+      const isOnline=Number.isFinite(Date.parse(p.last_seen_at))&&presenceNow-Date.parse(p.last_seen_at)<75000;
       const name=escapeHtml(p.profiles?.display_name||p.profiles?.username||"بازیکن");
       const privateCards=isMe&&!gameError?renderCardList(game?.my_hand||[],true,p.user_id):"";
       const revealedCards=game?.status==="settled"?renderCardList(game?.revealed_hands?.[p.user_id]||[],true,p.user_id):"";
@@ -390,7 +391,7 @@
       if(game?.status==="playing"&&!isMe&&animateHiddenBack){seenCardKeys.add(hiddenBackKey);newCardDealtThisRender=true;}
       const hiddenBack=game?.status==="playing"&&!isMe?'<span class="card-back playing-card '+(animateHiddenBack?'deal-in':'')+'" style="--deal-delay:'+(i*55)+'ms"></span>':"";
       const shownCards=revealedCards || privateCards || hiddenBack;
-      return '<div data-user-id="'+p.user_id+'" class="seat s'+i+' '+(isMe?"active ":"")+(isBanker?"banker ":"")+(isActive?"turn-active ":"")+(isPaused?"paused-player ":"")+'"><div class="avatar">'+(isBanker?"👑":"👤")+'</div><div class="name">'+name+'</div><div class="tag">'+(isBanker?"بانکدار":isPaused?"⏸ موقتاً آفلاین":isActive?"◀ نوبت فعلی":isMe?"شما":"بازیکن")+' · صندلی '+p.seat_no+'</div><div class="cards">'+shownCards+'</div><div class="seat-balance">موجودی: '+cash(p.profiles?.demo_chips||0)+' ریال · ژتون</div></div>';
+      return '<div data-user-id="'+p.user_id+'" class="seat s'+i+' '+(isMe?"active ":"")+(isBanker?"banker ":"")+(isActive?"turn-active ":"")+(isPaused?"paused-player ":"")+'"><div class="avatar">'+(isBanker?"👑":"👤")+'</div><div class="name">'+name+'</div><div class="tag">'+(isBanker?"بانکدار":isPaused?"⏸ موقتاً آفلاین":isActive?"◀ نوبت فعلی":isMe?"شما":isOnline?"آنلاین":"آفلاین")+' · صندلی '+p.seat_no+'</div><div class="cards">'+shownCards+'</div><div class="seat-balance">موجودی: '+cash(p.profiles?.demo_chips||0)+' ریال · ژتون</div></div>';
     }).join("");
     lastGameView=gameError?null:game;lastSeatsView=seats;lastTableIndex=tableIndex;
     updateTurnTimer(game?.turn_started_at,game?.active_user_id,game?.status==="playing"&&!gameError);
@@ -632,9 +633,10 @@
       const p=orderedSeats[i];
       if(!p)return '<div class="seat s'+i+'"><div class="avatar">＋</div><div class="name">صندلی خالی</div><div class="tag"></div><div class="cards"></div></div>';
       const banker=state.banker_user_id===p.user_id,active=state.active_user_id===p.user_id;
+      const online=Number.isFinite(Date.parse(p.last_seen_at))&&spectatorNow-Date.parse(p.last_seen_at)<75000;
       const name=escapeHtml(p.profiles?.display_name||p.profiles?.username||"بازیکن");
       const cards=state.status==="playing"?'<span class="card-back playing-card"></span>':"";
-      return '<div data-user-id="'+p.user_id+'" class="seat s'+i+' '+(banker?"banker ":"")+(active?"turn-active ":"")+'"><div class="avatar">'+(banker?"👑":"👤")+'</div><div class="name">'+name+'</div><div class="tag">'+(banker?"بانکدار":active?"◀ نوبت فعلی":"تماشاگر")+' · صندلی '+p.seat_no+'</div><div class="cards">'+cards+'</div><div class="seat-balance">موجودی: '+cash(p.profiles?.demo_chips||0)+' · ژتون</div></div>';
+      return '<div data-user-id="'+p.user_id+'" class="seat s'+i+' '+(banker?"banker ":"")+(active?"turn-active ":"")+'"><div class="avatar">'+(banker?"👑":"👤")+'</div><div class="name">'+name+'</div><div class="tag">'+(banker?"بانکدار":active?"◀ نوبت فعلی":online?"آنلاین":"آفلاین")+' · صندلی '+p.seat_no+'</div><div class="cards">'+cards+'</div><div class="seat-balance">موجودی: '+cash(p.profiles?.demo_chips||0)+' · ژتون</div></div>';
     }).join("");
     updateTurnTimer(state.updated_at,state.active_user_id,state.status==="playing");
     $("status").textContent=state.public_message|| (state.status==="playing"?"بازی در جریان است":"در انتظار شروع بازی");
