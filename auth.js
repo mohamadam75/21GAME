@@ -257,10 +257,10 @@
     if(!Number.isFinite(started))return;
     const tick=()=>{
       const elapsed=Math.max(0,(Date.now()+serverClockOffset-started)/1000);
-      const remaining=Math.max(0,12-elapsed);
+      const remaining=Math.max(0,30-elapsed);
       const seat=[...$("seats").querySelectorAll(".seat")].find(el=>el.dataset.userId===activeUserId);
       if(!seat)return;
-      seat.style.setProperty("--timer-angle",(remaining/12*360)+"deg");
+      seat.style.setProperty("--timer-angle",(remaining/30*360)+"deg");
       seat.classList.toggle("timer-danger",remaining<=5);
     };
     tick();
@@ -354,7 +354,7 @@
     const client=window.supabase21Game, tableId=tableIndex+1;
     const sequence=++renderSequence;
     const [seatResult,gameResult]=await Promise.all([
-      client.from("table_seats").select("seat_no,user_id,profiles(username,display_name,demo_chips)").eq("table_id",tableId).order("seat_no"),
+      client.from("table_seats").select("seat_no,user_id,last_seen_at,profiles(username,display_name,demo_chips)").eq("table_id",tableId).order("seat_no"),
       client.rpc("game_my_hand",{p_table_id:tableId})
     ]);
     if(seatResult.error)throw seatResult.error;
@@ -363,6 +363,12 @@
     const game=gameResult.data,gameError=gameResult.error;
     if(game?.server_now){const serverMs=Date.parse(game.server_now);if(Number.isFinite(serverMs))serverClockOffset=serverMs-Date.now();}
     const me=window.current21GameUser?.id;
+    const presenceNow=Date.parse(game?.server_now||new Date().toISOString());
+    const orderedSeats=[...seats].sort((a,b)=>{
+      const aOnline=Number.isFinite(Date.parse(a.last_seen_at))&&presenceNow-Date.parse(a.last_seen_at)<75000;
+      const bOnline=Number.isFinite(Date.parse(b.last_seen_at))&&presenceNow-Date.parse(b.last_seen_at)<75000;
+      return Number(bOnline)-Number(aOnline)||a.seat_no-b.seat_no;
+    });
     lastSeatsView=seats;lastTableIndex=tableIndex;
     const voteOpen=renderVotePanel(gameError?null:game);
     const nextRound=game?.round_no??"idle";
@@ -371,7 +377,7 @@
     }
     newCardDealtThisRender=false;
     $("seats").innerHTML=Array.from({length:6},(_,i)=>{
-      const p=seats.find(s=>s.seat_no===i+1);
+      const p=orderedSeats[i];
       if(!p)return '<div class="seat s'+i+'"><div class="avatar">＋</div><div class="name">صندلی خالی</div><div class="tag"></div><div class="cards"></div><div class="seat-balance">—</div></div>';
       const isMe=p.user_id===me, isBanker=!gameError&&game?.banker_user_id===p.user_id;
       const isActive=!gameError&&game?.active_user_id===p.user_id;
@@ -616,8 +622,14 @@
     if(stateResult.error)throw stateResult.error;
     if(spectatorTable!==tableId)return;
     const seats=seatResult.data||[],state=stateResult.data||{};
+    const spectatorNow=Date.now();
+    const orderedSeats=[...seats].sort((a,b)=>{
+      const aOnline=Number.isFinite(Date.parse(a.last_seen_at))&&spectatorNow-Date.parse(a.last_seen_at)<75000;
+      const bOnline=Number.isFinite(Date.parse(b.last_seen_at))&&spectatorNow-Date.parse(b.last_seen_at)<75000;
+      return Number(bOnline)-Number(aOnline)||a.seat_no-b.seat_no;
+    });
     $("seats").innerHTML=Array.from({length:6},(_,i)=>{
-      const p=seats.find(x=>x.seat_no===i+1);
+      const p=orderedSeats[i];
       if(!p)return '<div class="seat s'+i+'"><div class="avatar">＋</div><div class="name">صندلی خالی</div><div class="tag"></div><div class="cards"></div></div>';
       const banker=state.banker_user_id===p.user_id,active=state.active_user_id===p.user_id;
       const name=escapeHtml(p.profiles?.display_name||p.profiles?.username||"بازیکن");
