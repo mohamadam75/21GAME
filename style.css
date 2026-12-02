@@ -776,3 +776,62 @@ body{
   .seat{width:108px}
   .seat .avatar{width:48px;height:48px}
 }
+
+/* Mobile-only seat geometry: keep all six player seats on the outer rail */
+@media (max-width:700px){
+  .poker-table{
+    position:relative;
+    width:100%;
+    height:390px !important;
+    min-height:390px !important;
+    max-height:none !important;
+    aspect-ratio:auto !important;
+    margin:34px auto 48px !important;
+    background-size:100% 100% !important;
+    overflow:visible !important;
+  }
+  .table-inner{
+    inset:76px 38px 70px !important;
+    border-radius:48% !important;
+    pointer-events:none;
+  }
+  .seat{
+    position:absolute !important;
+    width:88px !important;
+    z-index:4;
+    transform:none !important;
+  }
+  .seat .avatar{
+    width:40px !important;
+    height:40px !important;
+    font-size:18px !important;
+  }
+  .seat .name{font-size:10px !important;line-height:1.2}
+  .seat .tag{font-size:9px !important;height:13px}
+  .seat .cards{min-height:35px !important;margin-top:2px !important;gap:1px}
+  .seat .playing-card{width:23px !important;height:34px !important;font-size:12px}
+  .seat-balance{font-size:8px !important;margin-top:2px}
+  /* Top and bottom center chairs */
+  .s0{top:-30px !important;left:calc(50% - 44px) !important;right:auto !important;bottom:auto !important}
+  .s3{bottom:-34px !important;left:calc(50% - 44px) !important;right:auto !important;top:auto !important}
+  /* Left and right chairs stay close to the side rails */
+  .s1{top:28% !important;right:2px !important;left:auto !important;bottom:auto !important}
+  .s5{top:28% !important;left:2px !important;right:auto !important;bottom:auto !important}
+  .s2{bottom:8% !important;right:5px !important;left:auto !important;top:auto !important}
+  .s4{bottom:8% !important;left:5px !important;right:auto !important;top:auto !important}
+  .bank-center{max-width:145px;margin:auto;transform:translateY(0);padding:5px 8px}
+  .bank-center strong{font-size:17px}
+  .bank-center small{font-size:10px}
+  .chips{min-height:27px;margin-bottom:2px}
+  .chip-token{width:22px;height:22px;flex-basis:22px}
+}
+@media (max-width:390px){
+  .poker-table{height:360px !important;min-height:360px !important}
+  .seat{width:78px !important}
+  .s0,.s3{left:calc(50% - 39px) !important}
+  .s1{right:0 !important}
+  .s5{left:0 !important}
+  .s2{right:1px !important}
+  .s4{left:1px !important}
+  .table-inner{inset:70px 31px 65px !important}
+}
