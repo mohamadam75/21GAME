@@ -168,7 +168,28 @@
   </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+/* Load Supabase JS from more than one CDN; auth.js waits for this promise. */
+window.__21SupabaseLibraryReady = new Promise(resolve => {
+  if (window.supabase && typeof window.supabase.createClient === "function") return resolve(true);
+  const sources = [
+    "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js",
+    "https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.min.js"
+  ];
+  let index = 0;
+  const tryNext = () => {
+    if (window.supabase && typeof window.supabase.createClient === "function") return resolve(true);
+    if (index >= sources.length) return resolve(false);
+    const script = document.createElement("script");
+    script.src = sources[index++];
+    script.async = true;
+    script.onload = () => resolve(!!(window.supabase && typeof window.supabase.createClient === "function"));
+    script.onerror = tryNext;
+    document.head.appendChild(script);
+  };
+  tryNext();
+});
+</script>
 <script src="supabase-config.js"></script>
 <script src="auth.js?v=27"></script>
 <script src="script.js?v=5"></script>
